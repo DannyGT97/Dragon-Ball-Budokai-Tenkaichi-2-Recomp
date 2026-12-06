@@ -1,0 +1,127 @@
+#version 450
+// The setting "Edge filter" (gs/gpu/gpu_window_presenter.cpp): the finished picture's jagged edges smoothed before it is
+// scaled to the window, for the edges no sample smooths (1x, the outlines the game draws as offset copies, 2D screens).
+// A luma edge filter of the FXAA kind, written for this port: where the 3 x 3 neighbourhood's contrast is high, the edge's
+// direction is found from the luma gradients, the edge is followed both ways to its ends, and the pixel is blended
+// across it by how far it lies from the nearer end (a long, shallow step becomes a ramp); a pixel alone on its edge
+// (a speck) is blended with its neighbours by `subpixel`.
+// Built into edge_smooth_spv.h by tools/graphics/gpu/build_native_shaders.py.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D source; // Linear, clamped.
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D target;
+
+layout(push_constant) uniform Edge
+{
+	ivec2 size;     // The picture's pixels.
+	vec2 texel;     // 1 / size.
+	float subpixel; // 0 to 1: how much a lone pixel is blended with its neighbours.
+} edge;
+
+float luma(vec3 c)
+{
+	return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
+vec3 at(vec2 uv)
+{
+	return textureLod(source, uv, 0.0).rgb;
+}
+
+float lumaAt(vec2 uv)
+{
+	return luma(at(uv));
+}
+
+void main()
+{
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(p, edge.size)))
+		return;
+	vec2 uv = (vec2(p) + 0.5) * edge.texel;
+	vec3 centre = at(uv);
+	float m = luma(centre);
+	float n = lumaAt(uv + vec2(0.0, -edge.texel.y));
+	float s = lumaAt(uv + vec2(0.0, edge.texel.y));
+	float w = lumaAt(uv + vec2(-edge.texel.x, 0.0));
+	float e = lumaAt(uv + vec2(edge.texel.x, 0.0));
+	float hi = max(max(max(n, s), max(w, e)), m);
+	float lo = min(min(min(n, s), min(w, e)), m);
+	float contrast = hi - lo;
+	// Flat areas and faint edges stay as they are (thresholds as a fraction of the brightest neighbour).
+	if (contrast < max(0.0625, hi * 0.166))
+	{
+		imageStore(target, p, vec4(centre, 1.0));
+		return;
+	}
+	float nw = lumaAt(uv + vec2(-edge.texel.x, -edge.texel.y));
+	float ne = lumaAt(uv + vec2(edge.texel.x, -edge.texel.y));
+	float sw = lumaAt(uv + vec2(-edge.texel.x, edge.texel.y));
+	float se = lumaAt(uv + vec2(edge.texel.x, edge.texel.y));
+
+	// A lone pixel: how far the centre stands out from its neighbourhood's (weighted) mean.
+	float mean = (2.0 * (n + s + w + e) + (nw + ne + sw + se)) / 12.0;
+	float lone = clamp(abs(mean - m) / contrast, 0.0, 1.0);
+	lone = smoothstep(0.0, 1.0, lone);
+	float lone_blend = lone * lone * edge.subpixel;
+
+	// The edge's direction: a horizontal edge has its change across rows.
+	float across_rows = abs(nw - 2.0 * w + sw) + 2.0 * abs(n - 2.0 * m + s) + abs(ne - 2.0 * e + se);
+	float across_cols = abs(nw - 2.0 * n + ne) + 2.0 * abs(w - 2.0 * m + e) + abs(sw - 2.0 * s + se);
+	bool horizontal = across_cols >= across_rows;
+
+	// The side of the pixel the edge lies on: the neighbour across it with the larger step.
+	float before = horizontal ? n : w;
+	float after = horizontal ? s : e;
+	float step_before = abs(before - m), step_after = abs(after - m);
+	float cross = horizontal ? edge.texel.y : edge.texel.x;
+	float edge_luma, gradient;
+	if (step_before >= step_after)
+	{
+		cross = -cross;
+		edge_luma = 0.5 * (before + m);
+		gradient = step_before;
+	}
+	else
+	{
+		edge_luma = 0.5 * (after + m);
+		gradient = step_after;
+	}
+	gradient *= 0.25;
+
+	// Follow the edge (on the boundary between the two rows or columns) both ways until its luma departs.
+	vec2 along = horizontal ? vec2(edge.texel.x, 0.0) : vec2(0.0, edge.texel.y);
+	vec2 on_edge = uv + (horizontal ? vec2(0.0, cross * 0.5) : vec2(cross * 0.5, 0.0));
+	const float steps[12] = float[](1.0, 1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 2.0, 2.0, 4.0, 8.0, 8.0);
+	vec2 back = on_edge - along, fore = on_edge + along;
+	float end_back = lumaAt(back) - edge_luma, end_fore = lumaAt(fore) - edge_luma;
+	bool done_back = abs(end_back) >= gradient, done_fore = abs(end_fore) >= gradient;
+	for (int i = 1; i < 12 && !(done_back && done_fore); i++)
+	{
+		if (!done_back)
+		{
+			back -= along * steps[i];
+			end_back = lumaAt(back) - edge_luma;
+			done_back = abs(end_back) >= gradient;
+		}
+		if (!done_fore)
+		{
+			fore += along * steps[i];
+			end_fore = lumaAt(fore) - edge_luma;
+			done_fore = abs(end_fore) >= gradient;
+		}
+	}
+	float dist_back = horizontal ? uv.x - back.x : uv.y - back.y;
+	float dist_fore = horizontal ? fore.x - uv.x : fore.y - uv.y;
+	bool back_nearer = dist_back < dist_fore;
+	float nearer = min(dist_back, dist_fore);
+	float length_ = dist_back + dist_fore;
+	// Blend only when the nearer end's luma moves the other way from the centre's (the step really ends there).
+	bool centre_below = m - edge_luma < 0.0;
+	bool good = ((back_nearer ? end_back : end_fore) < 0.0) != centre_below;
+	float edge_blend = good ? 0.5 - nearer / length_ : 0.0;
+
+	float blend = max(edge_blend, lone_blend);
+	vec2 shifted = uv + (horizontal ? vec2(0.0, cross * blend) : vec2(cross * blend, 0.0));
+	imageStore(target, p, vec4(at(shifted), 1.0));
+}

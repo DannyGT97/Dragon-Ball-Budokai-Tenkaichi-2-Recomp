@@ -1,0 +1,30 @@
+# Prompt for Codex: the adventure mode's replacements (DX mod), analysis first
+
+You are working in the repository at the repository root (BT2-Recomp: a native Windows port of Dragon Ball Z Budokai Tenkaichi 2, SLUS-21441, built from recompiled game code). Read `AGENTS.md` first and follow it (documentation in `docs/`, no proprietary content in the repository, one build or probe run at a time, tests run without a visible game window, commit messages without tool attribution). Then read `docs/progress/ACTIVE_PASS.md`, `docs/plans/mods/DX_MOD_PLAN.md`, `docs/plans/mods/ROSTER_PLAN.md` and `docs/guides/ADDING_FIGHTERS.md`.
+
+## Where the project stands
+
+The user's aim: the original game (the retail disc) plus what the *Budokai Tenkaichi 2 DX V1.04* mod adds, without replacing any original character, costume or technique. Done and in `data/mods/DX-Mod` (local, built by `python tools/mods/build_dx_mod.py <retail.iso> <dx.iso>`): Raditz and Nappa as the DX has them; the DX's characters that replace others there as **new fighters** in the original's spare fighter numbers (Future Gohan 134/135, Goku (Early) 136, Goku (Mid) 137/138, Fasha 139, GT Goku in 98), reserve slots on the select screen, the DX's extra costumes added to the original's, helper fighters 130 to 133. The mod loader replaces or patches single entries of the game's AFS archives (`runtime/services/devices/disc_mods.h`, `docs/plans/mods/MODS_PLAN.md`). The discs are `data/DragonBall Z - Budokai Tenkaichi 2.iso` (retail) and `data/Dragon Ball Z Budokai Tenkaichi 2 DX V1.04.iso` (DX), both local and never to be committed. A decompilation of the game's code is in `work/ghidra/` (local): `decompiled-bt2.c` (main executable) and `decompiled-dbzp.c` (the `DBZP.BIN` overlay: the menus and the select screen). The tools in `tools/mods/` (`compare_afs.py`, `build_afs_mod.py`, `add_fighters.py`, `add_costumes.py`, `bpe.py`) read both discs' archives by entry.
+
+## The task
+
+The next step is the **adventure mode** (the story mode's battles), so that its plot follows the DX's coherence: who fights, on which stage, in which costume. The battle scripts are `GSC_*.gsc` files in `ZS2US_1.AFS` (the retail disc's names table is truncated, e.g. `GSC-A-00`; the DX's names are `GSC_000_Saiyan_00A.gsc`, ...). 670 of the 760 differ between the discs, most by a few bytes. Their chunks are named GSC, GSHD, GSCD, GSAC. The format is **not decoded yet**.
+
+Do this, in order, and write each result in `docs/plans/mods/` (a new document, e.g. `ADVENTURE_PLAN.md`, linked from `DX_MOD_PLAN.md`) as numbers and descriptions only:
+
+1. **Decode the script format** enough to read, for each battle: the stage, each side's fighter number and costume, and whatever else varies with them (the fighter's form, health, AI, the opening and ending dialogue scenes). Use the two discs' differences (diff the same script in both), and the game's code that reads them (`work/ghidra/decompiled-bt2.c`, found from how the battle is started; the headless runs `BT2_START_EPISODE=<saga>,<episode>` start a story episode, see `docs/guides/TOOLS.md`). Verify a field by changing it in a copy and running the battle headless (a mod file with the entry replaced: `DATA/ZS2US_1.AFS/<index>_<name>`).
+2. **List every difference** the DX makes against the original, per saga and battle, as a table: battle, field, original value, DX value, and what it means (a stage swap, an opponent swap, a costume). Separate the ones that are *only a different fighter number in the DX* (the DX's numbers are not the port's: Future Gohan is 127/128 in the DX and 134/135 in the port's mod; Goku (Early) 107, Goku (Mid) 108/121, Fasha 109, GT Goku 98 in the DX against 136, 137/138, 139, 98) from real changes of the plot. Give a translation table DX number to the port's number.
+3. **Start with The Story of Trunks**: the DX replaces the adult Gohan by Future Gohan there, and gives Trunks the matching skin (his costume of that saga). Say exactly which battles, scripts and fields, and what the port's mod must write (renumbered) to get the same result without touching other sagas.
+4. **Goku's versions** (an open question the user asked for): the roster's Goku slot is the same in both discs (slot 0: Goku (End), forms 0, 1, 2, 3 = base and Super Saiyan 1 to 3, then the fusions 65, 66, 68); the DX adds Goku (Early) (107) and Goku (Mid) (108, 121) as separate slots and GT Goku (98). Find how the DX orders and names them, which of them the adventure uses where, and how the DX resolves the Super Saiyan 4: Goku (R) has one in the original and GT Goku (75, "Goku (GT)" in the DX) is the correct one. Look at the roster tables (`ZS2US_1.AFS` entry 1351, part 10, 84 slots of 0x2C bytes, see `ROSTER_PLAN.md`), `progress_chara_param.dat` (entry 2170 of `ZS2US_2.AFS`, 16 bytes a fighter, bytes 12 to 15 the forms), and each costume pack's part 17 (bytes 0 to 3 the transformation targets). Propose what the mod should do, without replacing anyone.
+
+## Rules for what you propose
+
+- Never replace an original character, costume or technique; a plot change that needs a different opponent uses the new fighters' numbers in the scripts of the mod only.
+- Everything goes in the mod (`data/mods/DX-Mod`, built from nothing by `tools/mods/build_dx_mod.py`): add each piece as a function of that tool, with tests in `tools/mods/test_mod_tools.py` for what needs no disc.
+- Report what was measured and how; keep verified apart from guessed. Do not implement the runtime or the mod yet: the user will hand one part back to implement after reading your lists.
+- Do not touch the reserve-slot, costume or transformation code (`runtime/ee/reserve_slots.cpp`, `mod_costumes.cpp`): it is in use and under test by the user.
+- Local, never committed: `data/`, `work/`, `user/`, `saves/`, the game executables in the root.
+
+## What to hand back
+
+The new plan document, the tables (as files under `docs/plans/mods/`, numbers only), a script that regenerates the diff tables from the two discs (under `tools/mods/`), and a short list of what is certain, what is probable and what you could not decide, so the next step can be chosen.

@@ -1,0 +1,34 @@
+--- a/gs/gs_interface.hpp
++++ b/gs/gs_interface.hpp
+@@ -264,6 +264,8 @@
+ 	void reset_context_state();
+ 
+ 	void set_super_sampling_rate(SuperSampling super_sampling, bool ordered_grid, bool super_sampled_textures);
++	// BT2 Recomp patch: GSRenderer::force_linear_super_sample, from the next render pass.
++	void set_force_linear_super_sample(bool enable) { renderer.force_linear_super_sample = enable; }
+ 	void set_debug_mode(const DebugMode &mode);
+ 	void set_hacks(const Hacks &hacks);
+ 
+--- a/gs/gs_renderer.cpp
++++ b/gs/gs_renderer.cpp
+@@ -2049,7 +2049,7 @@
+ 	cmd.set_specialization_constant(1, sampling_rate_y_log2);
+ 	cmd.set_specialization_constant(2, bound_texture_has_array);
+ 
+-	cmd.set_specialization_constant(3, bound_texture_has_array && allow_field_render);
++	cmd.set_specialization_constant(3, bound_texture_has_array && (allow_field_render || force_linear_super_sample));
+ 
+ 	Vulkan::QueryPoolHandle start_ts, end_ts;
+ 	if (enable_timestamps)
+--- a/gs/gs_renderer.hpp
++++ b/gs/gs_renderer.hpp
+@@ -326,6 +326,9 @@
+ 	// frame number set when it was recorded and its kind (timestamps on).
+ 	std::function<void (uint32_t frame, const std::string &kind, double seconds)> on_pass_timestamp;
+ 	uint32_t timestamp_frame = 0;
++	// BT2 Recomp patch: blur layers (a game's downscaled and enlarged copies) read per sample with linear filtering,
++	// as with field rendering, instead of once per game pixel.
++	bool force_linear_super_sample = false;
+ 
+ 	void invalidate_super_sampling_state(uint32_t sampling_rate_x_log2, uint32_t sampling_rate_y_log2);
+ 

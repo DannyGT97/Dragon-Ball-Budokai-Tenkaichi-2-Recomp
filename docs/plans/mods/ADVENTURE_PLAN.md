@@ -1,0 +1,86 @@
+# Análisis de las diferencias de aventura del DX
+
+Estado: análisis inicial, 2026-12-06. Este documento registra únicamente campos numéricos medidos; la herramienta guarda sus resultados detallados en `work/adventure/`, fuera del repositorio.
+
+## Fuentes y método
+
+- Se compararon `DATA/ZS2US_1.AFS` de los discos retail y DX V1.04, leyendo la misma entrada AFS por índice. El conteo reproducido es **670 entradas GSC distintas de 760**.
+- Las entradas empiezan con `GSCF`. `tools/ps2recomp/story_scenes.py` ya interpreta las secciones `GSHD`, `GSCD`, los bloques `GSAC` y la tabla `GSDT`. La nueva herramienta `tools/mods/diff_adventure.py` genera el inventario de cambios de tamaño, bytes, palabras GSDT e instrucciones GSAC, sin copiar datos del juego a documentos.
+- Ejecución: `python tools/mods/diff_adventure.py <retail.iso> <dx.iso> [--csv work/adventure/diff.csv]`.
+- Un índice GSDT no tiene significado por sí mismo: los comandos consultan entradas por índice y los argumentos pueden usar tipos distintos. No se asigna significado de etapa, luchador, traje, forma o diálogo hasta seguir el consumidor del comando y comprobarlo en una partida.
+
+## Primer caso: grupo de Trunks
+
+Los nombres DX agrupan las entradas 216–224 como `GSC_183_Trunks_00A.gsc` a `GSC_191_Trunks_02C.gsc`. La tabla conserva los índices de palabras que cambiaron, no atribuye semántica todavía. `tamaño` y `bytes` son retail → DX; los índices GSDT son cero-basados.
+
+| Entrada | Archivo DX | Tamaño | Bytes distintos | Palabras GSDT distintas |
+| ---: | --- | ---: | ---: | --- |
+| 216 | GSC_183_Trunks_00A.gsc | 1552 → 1040 | 374 | longitud: 8 → 4 |
+| 217 | GSC_184_Trunks_00B.gsc | 1824 → 1824 | 16 | 19, 32, 33, 34, 36, 37, 64, 81, 82 |
+| 218 | GSC_185_Trunks_00C.gsc | 2192 → 2192 | 12 | 12, 53, 54, 55, 57, 59, 60, 61 |
+| 219 | GSC_186_Trunks_01A.gsc | 1552 → 1552 | 2 | 3 |
+| 220 | GSC_187_Trunks_01B.gsc | 2160 → 2176 | 29 | 2, 37, 42, 48, 49, 50, 77–91 |
+| 221 | GSC_188_Trunks_01C.gsc | 1600 → 1600 | 15 | 19, 31, 36–42 |
+| 222 | GSC_189_Trunks_02A.gsc | 1552 → 1632 | 164 | longitud: 8 → 12; 3 |
+| 223 | GSC_190_Trunks_02B.gsc | 1952 → 1968 | 72 | 2, 33, 38, 44–46, 83 |
+| 224 | GSC_191_Trunks_02C.gsc | 1248 → 1248 | 4 | 14, 21, 26, 28 |
+
+La primera inspección de bloques confirma que los archivos `00B`, `00C`, `01B`, `01C`, `02B` y `02C` contienen diálogos/escenas (`GSAC`); ninguno tiene un comando GSAC 1010. Los archivos `00A`, `01A` y `02A` contienen el mapa y marcadores. Por ello, **todavía no se puede afirmar qué batalla sustituye al Gohan adulto ni qué bytes fijan el traje de Trunks**. La tabla completa reproducible de índices GSDT y opcodes está en `work/adventure/diff.csv` tras ejecutar la herramienta.
+
+## Renumeración que deberá aplicar el mod
+
+| Personaje DX | Número DX | Número del mod retail |
+| --- | ---: | ---: |
+| Gohan del Futuro, forma base | 127 | 134 |
+| Gohan del Futuro, forma Super Saiyan | 128 | 135 |
+| Goku (Early) | 107 | 136 |
+| Goku (Mid), base | 108 | 137 |
+| Goku (Mid), Super Saiyan | 121 | 138 |
+| Fasha | 109 | 139 |
+| Goku (GT) | 98 | 98 |
+
+Esta tabla expresa la traducción de números ya adoptada por el mod. No prueba que cada número aparezca en una instrucción concreta de aventura.
+
+## Certeza y cuestiones abiertas
+
+**Medido:** hay 760 entradas GSC y 670 difieren; el grupo de Trunks ocupa las entradas 216–224 del AFS DX; los contenedores GSCF y sus bloques GSAC/GSDT se pueden leer; el barrido guarda índices de valores, opcodes, tamaños y bytes alterados.
+
+**Probable, pendiente de verificar:** algunos de los cambios en entradas Trunks 184–191 corresponden al contenido narrativo DX de esa saga. Hace falta enlazar los comandos que disparan la batalla con sus datos externos y los identificadores de archivos de personaje/escena.
+
+**No decidido:** los campos exactos de etapa, lados, luchadores, trajes, formas, salud y AI; las escenas de apertura/cierre asociadas a cada combate; el mapeo completo de diferencias por saga; qué enfrentamientos del DX cambian de verdad; qué batalla de Trunks pone a Gohan del Futuro y cuál es el campo del traje de Trunks; orden/nombres de las variantes de Goku en el roster y el destino de Super Saiyan 4.
+
+## Siguiente trabajo
+
+1. Seguir desde el arranque de combate de aventura (`0x255EA0`) hasta el origen de los datos que alimentan los setters, y desde allí identificar los consumidores de los comandos vistos en `00B`/`00C`.
+2. Leer el mapa/tabla de recursos de aventura y enlazar cada inicio de batalla con su archivo de datos. No inferir el número de entrada GSC a partir de un nombre truncado retail.
+3. Decodificar campos, probar una copia de una sola entrada y arrancar la batalla correspondiente sin ventana. Añadir pruebas sintéticas para cada campo decodificado.
+4. Completar la comparación por sagas, registrar aparte los simples cambios de número DX y los cambios de trama, y solamente entonces preparar el parche de aventura de Trunks dentro de `data/mods/DX-Mod`.
+5. Resolver la tabla del roster DX y las listas `progress_chara_param.dat`/parte 17 para las formas de Goku y SSJ4, conservando todos los personajes originales.
+
+No se modificó el runtime ni el mod. Ningún disco, script de juego, captura o salida generada se añadió al repositorio.
+
+## The Story of Trunks, measured (2026-12-06, second pass)
+
+Episode 8 (parts 0 to 2; scenes A map, B story, C battle: entries 216 to 224). Run headless on the retail disc, on the DX disc and on the retail disc
+with the DX's nine scripts: `tools/ps2recomp/story_sweep.py --episodes 8` (pictures in `work/adv/{retail,dx,mod}`).
+
+- **What a script holds** (decoded with `tools/ps2recomp/story_scenes.py`'s parser; `work/adv/dump_scene.py` prints a scene's commands with their
+  values): the values (GSDT) are plain words. Command 4001 is `slot, costume pack file, animation script file` of a cutscene character (the files are
+  the archive numbers 13234 + `ZS2US_2` index, a fighter's nine files at 44219 + 9 x fighter + k, k 0 to 5 the costume packs, 8 the animation script);
+  4005 a face pack of `ZS2US_1.AFS` (`FCE_*.pak`); the battle record's words (rule kind, rewards, the teams) are in the script that starts the battle
+  (the B scene of a part), copied to the record at 0x3B26E8 when it runs.
+- **The saga's changes are few** (every changed value of the nine scripts was listed): the cutscene Trunks (fighter 33, costume 1) becomes the DX's
+  third costume of Kid Trunks (fighters 54 and 55: the Future Trunks look) with Teen Gohan's animation script; the adult Gohan (47, 48) becomes Future
+  Gohan (127 and 128 in the DX: his second costume); Fasha's (109) animation script appears in one scene; faces (below); the part 1 battle's team words
+  and rewards (rule 0 to 1; items 464 and 557); part 2 uses Trunks's second costume (33.1).
+- **Done (`tools/mods/add_adventure.py`)**: takes the saga's scripts from the DX disc and renumbers the fighter files to the port's numbers
+  (127 to 134, 128 to 135, ...), and can copy a file the scripts use whole into an unused placeholder file (`--copy 54.2=54.5`). **Part 1's battle
+  works on the retail disc with them**: the player's side is Future Gohan (the DX's look, Super Saiyan in the orange gi) against Android 17, as on the DX disc
+  (rule 1, rewards 557-464), where the retail disc has the adult Gohan in purple.
+- **Not done: the faces.** The scripts load `FCE_*.pak` face packs by `ZS2US_1.AFS` index, and the DX has reordered that whole region (249 of its 291 entries
+  differ; `FCE_FUTURE_GOHAN_0_1P` is entry 2208 in the DX, where the retail disc keeps another face): a script's face value must be moved to the retail index of
+  the same face, or the face copied to an unused entry. The retail names table is cut at 13 characters (`FCE-ANDROID_1`), so the order of the retail faces has
+  to be taken from the game's own lookup. Until then the saga cannot be put in the mod: part 0 stops with `VIF1 UNPACK with masking` at flip 493 (a face of
+  another size, Trunks's, 34160 against 68288 bytes) and the cutscenes of part 1 would show the wrong faces.
+- **Part 2 stops on the DX disc itself** (`Unsupported unaligned word read at 0x0109D261`, in the DX's scripts 222 to 224): a port limit to find.
+- Order: faces, then part 0 (the cutscene Trunks), then part 2.
