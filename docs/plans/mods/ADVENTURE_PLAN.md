@@ -131,3 +131,13 @@ Putting the DX's whole `ZS2US_1.AFS` (a hard link to `data/mods/DX/DATA/ZS2US_1.
 common function, `FUN_0028BB60` (0x28BB60 to 0x28BC04: it tests the global at gp-0x409C and its argument, then walks a structure), is reached with a bad pointer in both. Adding to it the DX's story model files
 (`ZS2US_2` 2111 to 3000) or the DX's own `progress_chara_param.dat` changes nothing. Next: find what the caller at 0x261C34 passes (the chain of calls before it with `BT2_CALLS_LOG`/`BT2_PHASE_STOP=28BB60`,
 registers a0 and the structure it walks) in both failures; the cause may be one bug that also explains the Yamcha crash and part 0.
+
+### What `FUN_0028BB60` is (2026-12-07)
+
+The caller `FUN_00261BF0` (0x261BF0 to 0x261D0C) is a teardown: it walks an array of 16-byte entries (global at 0x388D48: pointer at +0, entry count at +0xC, a second array at +4 with 0x30-byte
+entries holding two pointers at +0x28 and +0x2C), calls `func_28BB60` with each entry's pointer at +0xC, and then with the two arrays' own pointers, zeroing each as it goes. With the test of the global at
+gp-0x409C first and a loop over a block, `0x28BB60` is the game's **memory release** (a heap free). Both failures (the unaligned read at `0x00740072` in part 0, at `0x00000005` with Yamcha's fifth
+costume) are therefore a free of a block whose header was overwritten: **heap corruption by a buffer written past its end**. `0x00740072` is the UTF-16 text "r", "t" (`72 00 74 00`): something wrote
+text over the heap's bookkeeping. The cause is a file loaded into a buffer smaller than the file (a size taken from a table that is not the rebuilt archive's), or a file loaded twice. Nothing identifies which file yet.
+The Yamcha crash not repeating after the rebuild of 2026-12-07 does not prove it is gone: a different layout of the same corruption may land elsewhere. Next: log each disc read with its destination and size
+(`BT2_DISC_READ_LOG` already writes offsets) next to the heap allocation sizes the game requests, and find the read whose size exceeds its buffer; compare with the DX disc run, where the same reads fit.
