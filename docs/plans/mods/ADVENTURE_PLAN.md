@@ -101,6 +101,17 @@ Headless runs of episode 8 part 0 on the retail disc with `data/mods/DX-Mod` plu
 So **the faces were not the cause** of part 0's stop (the earlier guess). Scene B (217) loads two cutscene characters (4001: slot, pack, animation script):
 slot 0 the DX's third Kid Trunks costume (value 44707) with Teen Gohan's animation script, slot 1 Future Gohan's second costume (renumbered 45426) with adult
 Gohan's animation script. The first stop (493) comes from slot 1's pack drawn as a cutscene model (it works as a fighter in part 1's battle); the second
-(652) is not located (the Trunks pack, or what else scene B loads: map 2476, camera 2633, texts 915, window face 2425, faces 2351 and 2208). Next: dump
+(652) is not located (see "Ruled out" below; the Trunks pack, or what else scene B loads: map 2476, camera 2633, texts 915, window face 2425, faces 2351 and 2208). Next: dump
 the failing frame's display list (`BT2_RAM_DUMP`) for each, compare the DX disc's packs 127.k1 and 54.k2 with the mod's, and check the cutscene's use of part 17
 (the character number, byte 61) and of the animation script against the renumbered pack.
+
+### Ruled out for part 0's stop at flip 493 (2026-12-07, each run on the retail disc with `DX-Mod` plus the scripts 216 to 224, headless)
+
+Still 493 with: all 760 DX scripts; the face region whole; the DX's whole third Kid Trunks pack (`--copy 54.2=54.5`) and Future Gohan's whole second pack (`--copy 127.1=134.4`,
+its character number unchanged at 127, so the renumbering is not the cause); the DX's animation scripts of both cutscene characters; the DX's `Demo_EN.pak` (file 13259, the one the map's
+setup loads); 357 of the DX's story model files (`ZS2US_2` entries 2111 to 3000 that differ). The pack sizes are within the original's largest pack (954,560 bytes), so no
+fixed buffer is overrun by size. The unsupported word `0x70000C28` is in none of scene B's files nor in RAM before the frame: the display list is built wrongly at run time.
+**Control: the whole DX data as one mod on the retail disc (`data/mods/DX`) clears part 0 exactly as the DX disc does (3486 flips), also stacked with `DX-Mod`.** So the cause is
+data the DX holds that none of the above covers; the remaining ones are the fighter files of other characters (`ZS2US_2` 30985 to 32244, the retail's versions used by the scene) and
+the `ZS2US_1` entries 800 to 2147 and after 2439 whose size differs (menus, portraits). Next: add the DX's `ZS2US_2` fighter files of the scene's characters one group at a time
+(Trunks 54, Gohan 5, 47, Future Gohan 127: all nine files of each), then the `ZS2US_1` size-different entries by range, to the failing configuration until part 0 clears.
