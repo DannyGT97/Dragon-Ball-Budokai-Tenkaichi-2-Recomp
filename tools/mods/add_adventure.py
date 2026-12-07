@@ -65,6 +65,8 @@ def main():
     parser.add_argument('last', type=int)
     parser.add_argument('--copy', action='append', default=[], help='<fighter>.<k>=<fighter>.<k>: a file used whole, moved to a placeholder')
     parser.add_argument('--map', action='append', default=[], help='<modified disc number>=<port number> (default: the DX fighters of the mod)')
+    parser.add_argument('--entries', action='append', default=[], help='<first>:<last>: entries of ZS2US_1.AFS taken as the modified disc has them '
+                        '(the face packs, FCE_*.pak: 2148 to 2438; the scripts name them by index and the modified disc reordered them)')
     args = parser.parse_args()
     mapping = dict(DEFAULT_MAP)
     for item in args.map:
@@ -85,6 +87,13 @@ def main():
         (zs2 / f'{target}_{second.names[target]}').write_bytes(handle.read(size))
         values[13234 + source] = 13234 + target
         print(f'{second.names[source]} -> entry {target} ({second.names[target]}), scripts: {13234 + source} -> {13234 + target}')
+    for item in args.entries:
+        first, last = (int(x) for x in item.split(':'))
+        for index in range(first, last + 1):
+            offset, size = archive.entries[index]
+            handle.seek(archive.base + offset)
+            (out / f'{index}_{archive.names[index]}').write_bytes(handle.read(size))
+        print(f'entries {first} to {last} taken whole')
     for index in range(args.first, args.last + 1):
         offset, size = archive.entries[index]
         handle.seek(archive.base + offset)

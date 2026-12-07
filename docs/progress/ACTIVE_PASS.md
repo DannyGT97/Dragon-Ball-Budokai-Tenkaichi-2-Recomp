@@ -18,6 +18,10 @@ character, costume or technique: everything the DX adds comes as extras. Costume
    transformation (pack names 75; unlock, target costume, ki cost; look for his SSJ and SSJ3 in the DX), Goku (Mid)'s missing audio at his Super
    Saiyan (138's voice pack and lines, the transformation's sound entry). Details in the list below.
 5. **A study of BT4's characters in a separate BT4-Mod** (ISO `D:\Roms\PS2\DBZ BT4\SLUS_219.78.DBZBT4B14REV2ENG.iso`).
+**Done so far on step 1 (2026-12-07):** `add_adventure.py --entries` takes the DX's face region whole; Trunks part 0 bisected headless: the faces are not
+the stop, scene B's Future Gohan cutscene pack (134, costume 2) is, and a second failure follows at flip 652; details and next checks in
+[ADVENTURE_PLAN](../plans/mods/ADVENTURE_PLAN.md) ("Part 0 bisected"). Steps 2 to 5 not started. The repository moved to its own history
+(`DannyGT97/Dragon-Ball-Budokai-Tenkaichi-2-Recomp`, release v0.1.0); the earlier history stays local in the branch `old-history`.
 **The idea behind it (the user, 2026-12-06):** use the DX mod, but a DX character that replaces an original one goes into a free slot
 of ours, so nothing is ever replaced. That needs a correct mapping: the DX's replacing characters are specific numbers and do not match
 the free slots we add (the table above is that mapping for fighters; every script, record and costume table naming a DX number must go

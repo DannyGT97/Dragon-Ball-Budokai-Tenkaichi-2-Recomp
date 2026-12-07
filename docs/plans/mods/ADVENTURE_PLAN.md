@@ -84,3 +84,23 @@ with the DX's nine scripts: `tools/ps2recomp/story_sweep.py --episodes 8` (pictu
   another size, Trunks's, 34160 against 68288 bytes) and the cutscenes of part 1 would show the wrong faces.
 - **Part 2 stops on the DX disc itself** (`Unsupported unaligned word read at 0x0109D261`, in the DX's scripts 222 to 224): a port limit to find.
 - Order: faces, then part 0 (the cutscene Trunks), then part 2.
+
+## Part 0 bisected (2026-12-07)
+
+`add_adventure.py --entries 2148:2438` now takes the DX's face region whole (`ZS2US_1.AFS`, the DX's layout; 291 entries), so the scripts' face values hold.
+Headless runs of episode 8 part 0 on the retail disc with `data/mods/DX-Mod` plus the scripts (`work/adv/run_case.ps1`, result in `summary.tsv`):
+
+| Mod folders | Result |
+| --- | --- |
+| `DX-Mod` alone (retail scripts) | plays: lost, rule 0, as the retail disc |
+| DX disc itself, DX scripts | cleared, 3486 flips, scenes 217-218, rule 1, reward 556 |
+| `DX-Mod` + scripts 216-224, with or without the face region, with or without `--copy 54.2=54.5` | stops at flip 493: `VIF1 UNPACK with masking` |
+| `DX-Mod` + scripts 216-217 only | the same stop at 493 |
+| the same, scene B's second cutscene pack (Future Gohan, 134 costume 2: value 45426) replaced by adult Gohan's (44642) | no stop at 493; a new failure at flip 652, `Unsupported unaligned word read at 0x00740072`, also seen with script 217 alone |
+
+So **the faces were not the cause** of part 0's stop (the earlier guess). Scene B (217) loads two cutscene characters (4001: slot, pack, animation script):
+slot 0 the DX's third Kid Trunks costume (value 44707) with Teen Gohan's animation script, slot 1 Future Gohan's second costume (renumbered 45426) with adult
+Gohan's animation script. The first stop (493) comes from slot 1's pack drawn as a cutscene model (it works as a fighter in part 1's battle); the second
+(652) is not located (the Trunks pack, or what else scene B loads: map 2476, camera 2633, texts 915, window face 2425, faces 2351 and 2208). Next: dump
+the failing frame's display list (`BT2_RAM_DUMP`) for each, compare the DX disc's packs 127.k1 and 54.k2 with the mod's, and check the cutscene's use of part 17
+(the character number, byte 61) and of the animation script against the renumbered pack.
