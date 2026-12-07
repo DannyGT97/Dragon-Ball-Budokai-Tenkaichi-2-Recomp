@@ -115,3 +115,7 @@ fixed buffer is overrun by size. The unsupported word `0x70000C28` is in none of
 data the DX holds that none of the above covers; the remaining ones are the fighter files of other characters (`ZS2US_2` 30985 to 32244, the retail's versions used by the scene) and
 the `ZS2US_1` entries 800 to 2147 and after 2439 whose size differs (menus, portraits). Next: add the DX's `ZS2US_2` fighter files of the scene's characters one group at a time
 (Trunks 54, Gohan 5, 47, Future Gohan 127: all nine files of each), then the `ZS2US_1` size-different entries by range, to the failing configuration until part 0 clears.
+
+Last run of the day: adding the DX's nine files of Kid Trunks (54) on top of the failing configuration stops the port at its start (2 s, `Unsupported or out-of-bounds guest memory access`, before any scene), so those
+files cannot simply be laid over the mod's own costume packs of 54; the fighters 5, 47 and 48 were not tried alone. Part 0 remains open; the control (`data/mods/DX` alone clears it) says the data to find is in the DX
+files not yet added.
