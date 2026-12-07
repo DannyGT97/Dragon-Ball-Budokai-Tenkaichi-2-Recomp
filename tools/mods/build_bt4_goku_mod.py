@@ -30,13 +30,15 @@ import bpe  # noqa: E402
 FIRST_PACK = 30985
 RECORDS = 2170
 BT2_RECORD = 16
-COSTUMES = 6
-# BT4 costumes the port cannot draw yet (headless fights of 2026-12-07): their models use a GS CLUT load control the port refuses (`runtime/gs/cpu/gs_command_sink.cpp`),
-# and character 6's costume 2 a bad memory access: character -> costumes left out.
-SKIP = {3: {1}, 4: {1}, 6: {1, 2}, 59: {1}}
+COSTUMES = 4  # BT4's four selectable costumes per form (the user, 2026-12-07); the rest of a form's packs are its damaged versions
+# Packs the port cannot draw (headless fights of 2026-12-07): character -> pack numbers left out.
+# The form's four selectable costumes as pack numbers in its run (set 0 then set 1), marked by the user on the contact sheet of 2026-12-07; the rest of the run are
+# the damaged versions (struggle damage and the like). Only Super Saiyan (BT4 character 4) is marked so far: the others stay on their first four packs.
+SELECTABLE = {4: [0, 5, 9, 10]}
+SKIP = {6: {2}}  # BT4 packs left out: character 6's pack 2 stops the port with a bad memory access (the CLUT load controls the others used are supported since 2026-12-07)
 # (spare fighter, BT2 fighter whose moves it uses, BT4 character)
-# The god forms use the base Goku's files: the sparks of BT2's Super Saiyan 2 and 3 (its effects) do not belong to them.
-FORMS = [(134, 0, 3), (135, 1, 4), (136, 2, 5), (137, 3, 6), (138, 0, 59), (139, 0, 122)]
+# The god forms use the Super Saiyan Goku's files (BT2's Super Saiyan 3 brings sparks that do not belong to them; the base has no revert).
+FORMS = [(134, 0, 3), (135, 1, 4), (136, 2, 5), (137, 3, 6), (138, 1, 59), (139, 1, 122)]
 BASE = 134
 NONE = 255
 NAME = 'Goku (Súper)'
@@ -56,14 +58,17 @@ def bt4_forms(disc, character):
 
 
 def convertible_costumes(disc, counts, character):
-    """The BT4 costumes (set 0) of a character whose model BT2's header can hold."""
+    """The form's four selectable costumes, by costume number 0 to 3: the first four packs of its block read as one run (set 0 then set 1: the
+    user, 2026-12-07, "four costumes, the damaged ones are outside them"; the first four packs of Super Saiyan and of Super Saiyan God Super
+    Saiyan carry the same body textures). A pack whose model BT2's header cannot hold, or that the port cannot draw, is left out (the form's
+    first stands in for it). Returns [(number, pack parts)]."""
     block = character + RECORD_SHIFT
     first = MODEL_BASE + 2 * sum(counts[:block])
     out = []
-    for k in range(counts[block]):
-        if k in SKIP.get(character, ()):
+    for slot, number in enumerate(SELECTABLE.get(character, range(min(COSTUMES, 2 * counts[block])))):
+        if number in SKIP.get(character, ()):
             continue
-        theirs = bt4_parts(disc.read(*locate(first + k)))
+        theirs = bt4_parts(disc.read(*locate(first + number)))
         model = theirs[2]
         if model[0x4D] or model[0x4E] or model[0x52] or model[0x53]:
             continue  # an extended header: a BT4-only feature
@@ -71,7 +76,7 @@ def convertible_costumes(disc, counts, character):
             make_pack([bytes(0x60)] * 52, theirs, 'bt4')  # whether its textures convert
         except SystemExit:
             continue
-        out.append((k, theirs))
+        out.append((slot, theirs))
     return out
 
 
@@ -92,10 +97,13 @@ def main():
     patch = ['# Records of progress_chara_param.dat for the Goku (Súper) forms (tools/mods/build_bt4_goku_mod.py).']
     cost = {}
     for spare, source, character in FORMS:
-        # BT2's convention (its Goku: base 1 2 3 ff, Super Saiyan ff 2 3 0, ...): part 17's four bytes are the forms R3 can go to, then the form
-        # the revert goes to. Here: R3 goes to the next form of the chain, the revert only to the base. The record's four bytes list the others.
-        following = [s for s, _, _ in FORMS if s > spare][:1]
-        targets = [following[0] if following else NONE, NONE, NONE, BASE if spare != BASE else NONE]
+        # Part 17 (BT2's Goku: base 01 02 03 ff, Super Saiyan ff 02 03 00, with the costs 1 2 3 1 / 1 1 2 0): four slots. The fighter's move scripts try
+        # slot 0 for R3 alone and slots 1 and 2 for the directional pad with R3 (as in BT2), and slot 3 is the way back to the base (cost 0).
+        # Here a form's slots 0 to 2 are the next three forms of the chain (so R3 always goes to the next one and the pad jumps further) and slot 3 the base.
+        level = [s for s, _, _ in FORMS].index(spare)
+        ahead = [s for s, _, _ in FORMS][level + 1:level + 4]
+        targets = ahead + [NONE] * (3 - len(ahead)) + [BASE if spare != BASE else NONE]
+        costs = [k + 1 for k in range(len(ahead))] + [1] * (3 - len(ahead)) + [0 if spare != BASE else 1]
         forms = [s for s, _, _ in FORMS if s != spare][:4]
         choices = convertible_costumes(other, counts, character)
         if not choices:
@@ -111,6 +119,7 @@ def main():
             if p17[61] == source:
                 p17[61] = spare
             p17[0:4] = bytes(targets)
+            p17[4:8] = bytes(costs)
             merged[17] = bytes(p17)
             (out / f'{FIRST_PACK + 9 * spare + k}_BT4_Goku_{spare}_{k + 1}p.pak').write_bytes(pack(merged, first))
         for k in range(6, 9):  # animations, effects, move scripts: BT2's Goku's, as they are

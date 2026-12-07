@@ -214,3 +214,14 @@ are the intended renumbering (the DX's fighter 107 is 136 here). Open: the Trunk
 **Faces:** the face packs cannot be moved into the `ZS2US_2` placeholders (the face loader takes `ZS2US_1` entries only: part 8,1 and 0,15 fail with an out-of-bounds access when its values name `13234 + n`), and
 taking the DX's whole region (`--entries 2148:2438`) reorders the game's own face lookups (the pre-battle portraits come out wrong). Next: find unused entries of `ZS2US_1` large enough (the original face region
 has duplicates and blank entries) and put the faces the scripts name there, or find the game's table from fighter to face and extend it.
+
+### Option 3 result and the data-level check (2026-12-07, evening)
+
+The face region of the DX is taken whole again (`--entries 2148:2438`): the wrong portraits of the pre-battle screen were the wrong fighters (the teams), not the faces, and with the teams fixed the enemies match
+the DX disc's in 19 of 20 parts of episodes 0 and 8 (`tools/mods/story_compare.py`, the DX's new fighters translated to their extra-slot numbers; side 0 is the sweep starter's pick and is not judged).
+`tools/mods/verify_adventure.py <retail.iso> <dx.iso> <mod>` resolves every file a script loads (4001 packs and animations, 4002 maps, 4003 cameras, 4004 texts, 4005 faces, 4006 windows, 1009 lead models) from the
+DX's scripts and from the mod's and compares the bytes: **faces 1003 of 1004 identical, maps 584 of 584, cameras 507 of 507, texts 533 of 533, windows 499 of 499**; packs 645 of 1691 and animation scripts 1427 of 1691 identical, the rest
+differ because the mod keeps the original's costume models and move scripts where the DX changed them (the user's rule: no changed techniques; the DX's skins for existing costumes are not taken yet, DX_MOD_PLAN step 1).
+Not matching yet: Trunks part 0 (stops at flip 493 in scene B although every load of scripts 216 to 218 is identical to the DX's) and the battle settings of at least Trunks part 1 (the record's words +8 and +0xC, the
+DX has 4 and 1, the mod 0 and 0: they come from neither the script's table, nor `Demo_EN.pak`, nor `Menu.pak`, nor the 9 changed bytes of the DX executable as far as tried), so rule 1 ("won when the time runs out")
+and the time limit are missing there. A picture comparison at fixed flips is useless (the two runs drift apart); the dialogue captures need an event, not a flip. The adventure stays out of `data/mods/DX-Mod`.

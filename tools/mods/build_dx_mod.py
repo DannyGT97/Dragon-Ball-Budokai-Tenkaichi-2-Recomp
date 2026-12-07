@@ -48,7 +48,7 @@ def main():
         *[a for n in (13, 15) for a in ('--whole', n)], *[a for n in NOT_COSTUMES for a in ('--skip', n)], *[a for f, c in DROP for a in ('--drop', f'{f}:{c}')])
     # The adventure mode: the DX's 760 battle scripts with the fighter files renumbered to the numbers of the extra slots, the DX's face packs, and the files the scripts load whole
     # into unused placeholder entries (docs/plans/mods/ADVENTURE_PLAN.md).
-    run(HERE / 'add_adventure.py', args.dx, args.folder, 33, 792, '--safe-packs', args.retail, '--costumes', args.folder / 'costumes.txt', '--faces', '--models', '2111:2999',
+    run(HERE / 'add_adventure.py', args.dx, args.folder, 33, 792, '--safe-packs', args.retail, '--costumes', args.folder / 'costumes.txt', '--entries', '2148:2438', '--models', '2111:2999',
         '--changed', '0:32', '--changed', '793:2147:TXT,SCR', '--changed', '2439:13233')
 
 

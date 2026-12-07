@@ -245,7 +245,10 @@ void GsCommandSink::write(unsigned reg,std::uint64_t value,bool apply) {
     if(reg==0x61) {++state.finishes;return;}
     if(reg==0x06 || reg==0x07) {
         const unsigned cld=unsigned((value>>61)&7);
-        if(cld>1)throw std::runtime_error("Unsupported GS CLUT load control");
+        // 0 ignores the CLUT, 1 to 3 load it (2 and 3 also keep CBP), 4 and 5 load it when CBP differs from the kept one; 6 and 7 are reserved.
+        // The renderer (paraLLEl-GS, gs_interface.cpp) implements all of 0 to 5 and the texture-name tracker above follows them; a Budokai
+        // Tenkaichi 4 model's display list uses 2 to 5 (docs/plans/mods/BT4_STUDY.md), which this check refused until 2026-12-07.
+        if(cld>5)throw std::runtime_error("Unsupported GS CLUT load control");
         return; // The renderer loads the CLUT.
     }
     // Vertices and primitives are the renderer's.
