@@ -153,3 +153,18 @@ hybrid fifth costume). Mixed layouts do not work yet: a whole-file `ZS2US_1` plu
 at flip 493 even with the DX's whole Trunks pack in the 31473 slot, so there is a second, separate cause in the retail `ZS2US_1` entries (not the scripts, faces or models). Next: (1) read the hybrid
 pack's parts beyond 11 against the DX pack's (sizes and the part table at the head of the pack) to see what the cutscene loader sizes by; (2) find the `ZS2US_1` entries the passing base has and the retail
 lacks, by the same bisection with entries instead of the whole file (the passing base split into index ranges laid on the retail archive).
+
+### The cause found: a story script loads a file into a buffer sized by the entry's base size (2026-12-07)
+
+Everything above is explained by one rule, found by experiment (headless, part 0, retail disc):
+- raw DX scripts (127 and 128 left as the DX numbers) + `DX-Mod` + the DX's whole Trunks pack in `31473`: **clears** (rule 1, reward 556, as the DX disc);
+- the same with the scripts renumbered to 134 and 135 (whose entries are the spare fighters' 30 KB placeholders on the base disc): stops at flip 493, even with the DX's raw Future Gohan pack in the entry;
+- the same with that pack in an entry whose base size is 954,560 bytes (`--copy 127.1=0.5`): **runs through**;
+- DX-Mod's hybrid third Kid Trunks costume (`31473`, base entry 582,336 bytes, hybrid 951 KB): heap corruption, but the DX's raw pack of the same size in the same entry passes.
+So the loader of a script's file reserves **the entry's base size rounded up to a power of two** (30 KB overflows with 900 KB; 582 KB reserves 1 MB), and the spare fighters' placeholders and the hybrids (whose
+parts are larger than the base entry's) overflow it into the heap. The same family explains the user's Yamcha pause crash (a hybrid fifth costume in a small placeholder) that stopped repeating after a rebuild.
+**The fix in the data** (`tools/mods/add_adventure.py --safe-packs <base.iso> --costumes <costumes.txt>`, run by `build_dx_mod.py`): each file a script loads of a renumbered fighter (packs 0 to 5, animation scripts 8) or of
+a costume past the base disc's count is copied whole into an unused placeholder pack of the base disc (a costume past a fighter's count, not one of the mod's) whose base size rounds up to a power of two large enough,
+and the scripts' values point there (113 files, 96 MB for the 760 scripts). Result on the retail disc with the rebuilt mod: **Trunks part 0 clears (rule 1, reward 556) and part 1 clears (rule 1, rewards 557-464), both as the DX
+disc does**; part 2 stops as on the DX disc (`Unsupported unaligned word read at 0x0109D261`: a limit of the port, to find). The DX's face packs (`--entries 2148:2438`) were not needed for these parts to run, but the
+scripts name them by the DX's layout, so they stay. The whole story is being swept against the DX disc's results.

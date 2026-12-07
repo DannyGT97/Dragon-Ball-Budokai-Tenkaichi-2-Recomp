@@ -57,6 +57,56 @@ def renumber(data, mapping, values=None):
     return bytes(out), changed
 
 
+def safe_copies(args, mapping, archive, handle, second):
+    """{script value: new value} after copying each file the scripts use of a renumbered fighter (k 0 to 5 and 8) into the smallest unused placeholder pack that is large enough."""
+    needed = set()
+    for index in range(args.first, args.last + 1):
+        offset, size = archive.entries[index]
+        handle.seek(archive.base + offset)
+        data = handle.read(size)
+        found = gsdt(data)
+        if not found:
+            continue
+        for at in range(found[0], found[0] + found[1] - 3, 4):
+            x = struct.unpack_from('<i', data, at)[0] - FIGHTER_FILES
+            if 0 <= x < 9 * 140 and (x % 9 < 6 or x % 9 == 8):
+                needed.add(x)
+    base, base_handle = Archive(args.safe_packs, 'DATA/ZS2US_2.AFS'), open(args.safe_packs, 'rb')
+    base_handle.seek(base.base + base.entries[2170][0])
+    records = base_handle.read(base.entries[2170][1])
+    # Renumbered fighters' files, and the costume packs past a fighter's count on the base disc (the mod's added costumes are hybrids that a scene must not load).
+    needed = {x for x in needed if x // 9 in mapping or (x // 9 < 130 and x % 9 < 6 and x % 9 >= records[16 * (x // 9) + 9])}
+    counts = {}
+    if args.costumes and args.costumes.exists():
+        for line in args.costumes.read_text(encoding='ascii').splitlines():
+            words = line.split()
+            if len(words) == 2 and words[0].isdigit() and words[1].isdigit():
+                counts[int(words[0])] = int(words[1])
+    free = []
+    for fighter in range(130):
+        have = max(records[16 * fighter + 9], counts.get(fighter, 0))
+        for k in range(have, 6):
+            free.append((base.entries[30985 + 9 * fighter + k][1], 30985 + 9 * fighter + k))
+    free.sort()
+    zs2 = args.folder / 'DATA/ZS2US_2.AFS'
+    zs2.mkdir(parents=True, exist_ok=True)
+    values = {}
+    for x in sorted(needed, key=lambda n: -second.entries[30985 + n][1]):
+        source = 30985 + x
+        offset, size = second.entries[source]
+        # The buffer of an entry seems to be its size rounded up to a power of two (a 582 KB entry holds 951 KB; a 30 KB one overflows with 900 KB: see the plan).
+        fit = next((item for item in free if 1 << (item[0] - 1).bit_length() >= size), None)
+        if fit is None:
+            raise SystemExit(f'no unused placeholder entry is as large as {second.names[source]} ({size} bytes)')
+        free.remove(fit)
+        target = fit[1]
+        handle.seek(second.base + offset)
+        (zs2 / f'{target}_{second.names[target]}').write_bytes(handle.read(size))
+        values[13234 + source] = 13234 + target
+        print(f'fighter {x // 9} file {x % 9}: {second.names[source]} ({size}) -> entry {target} (base size {fit[0]})')
+    return values
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('modified', type=Path)
@@ -67,6 +117,10 @@ def main():
     parser.add_argument('--map', action='append', default=[], help='<modified disc number>=<port number> (default: the DX fighters of the mod)')
     parser.add_argument('--entries', action='append', default=[], help='<first>:<last>: entries of ZS2US_1.AFS taken as the modified disc has them '
                         '(the face packs, FCE_*.pak: 2148 to 2438; the scripts name them by index and the modified disc reordered them)')
+    parser.add_argument('--safe-packs', type=Path, metavar='BASE_ISO', help='the files the scripts use of a renumbered fighter (costume packs and animation scripts) are copied whole into unused '
+                        'placeholder entries of the base disc that are at least as large (a story script loads a file into a buffer sized by the base disc entry, which the spare fighters" '
+                        'small placeholders overflow: docs/plans/mods/ADVENTURE_PLAN.md)')
+    parser.add_argument('--costumes', type=Path, help='the costumes.txt of the mod: the placeholder packs it fills are not used')
     args = parser.parse_args()
     mapping = dict(DEFAULT_MAP)
     for item in args.map:
@@ -87,6 +141,8 @@ def main():
         (zs2 / f'{target}_{second.names[target]}').write_bytes(handle.read(size))
         values[13234 + source] = 13234 + target
         print(f'{second.names[source]} -> entry {target} ({second.names[target]}), scripts: {13234 + source} -> {13234 + target}')
+    if args.safe_packs:
+        values.update(safe_copies(args, mapping, archive, handle, second))
     for item in args.entries:
         first, last = (int(x) for x in item.split(':'))
         for index in range(first, last + 1):
