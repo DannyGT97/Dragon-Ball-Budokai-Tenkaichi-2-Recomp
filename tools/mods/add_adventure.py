@@ -80,58 +80,26 @@ def renumber(data, mapping, values=None):
 
 
 def retarget(data, originals, values):
-    """Points each cutscene load whose original value is in `values` at a new value appended to the table; the sections after the table move down."""
+    """Points at the new file every word of the table that a COMMAND names (a load, or a constant the script machine uses to load) and whose original value is in `values`. The words no command
+    names are the battle record's, read by position: they keep the fighter and costume they name (the game derives who fights from them) and only get the renumbering."""
     import story_scenes
     start, size = gsdt(data)
-    section, gscd, a = None, None, struct.unpack_from('<I', data, 4)[0]
-    while a + 16 <= len(data):
-        tag, head, length = data[a:a + 4], *struct.unpack_from('<2I', data, a + 4)
-        if tag == b'GSCD':
-            gscd = a
-        if tag == b'GSDT':
-            section = a
-        a += max(head + length, 16)
-    if section is None or gscd is None:
+    referenced = set()
+    try:
+        for code in story_scenes.scene(data).values():
+            for op, args in code:
+                referenced.update(index for index, _ in args)
+    except Exception:
         return data, 0
-    out, extra, index_of = bytearray(data), [], {}
-    gscd_head, gscd_size = struct.unpack_from('<2I', data, gscd + 4)
-    a, end = gscd + gscd_head, gscd + gscd_head + gscd_size
-    changed = 0
-    while a + 16 <= end:
-        tag, head, length = data[a:a + 4], *struct.unpack_from('<2I', data, a + 4)
-        if tag == b'GSAC':
-            code, k = a + head, 0
-            while k < length // 4:
-                word = struct.unpack_from('<I', data, code + 4 * k)[0]
-                k += 1
-                if not word:
-                    continue
-                op, count = word >> 16, (word >> 8) & 0xFF
-                for j in range(count):
-                    if k >= length // 4:
-                        break
-                    arg_at = code + 4 * k
-                    arg = struct.unpack_from('<I', data, arg_at)[0]
-                    index = arg >> 8
-                    wanted = (op == 4001 and j in (1, 2)) or (op == 4005 and j == 1) or (op == 1009 and j == 0)
-                    if wanted and 0 <= index < len(originals) and originals[index] in values:
-                        new_value = values[originals[index]]
-                        if new_value not in index_of:
-                            index_of[new_value] = size // 4 + len(extra)
-                            extra.append(new_value)
-                        struct.pack_into('<I', out, arg_at, (index_of[new_value] << 8) | (arg & 0xFF))
-                        changed += 1
-                    k += 1
-        a += max(head + length, 16)
-    if not extra:
-        return data, 0
-    table_end = start + size
-    pad = (-(size + 4 * len(extra))) % 16
-    block = struct.pack(f'<{len(extra)}i', *extra) + bytes(pad)
-    out[table_end:table_end] = block
-    struct.pack_into('<I', out, section + 8, size + len(block))
-    struct.pack_into('<I', out, 8, struct.unpack_from('<I', data, 8)[0] + len(block))
+    out, changed = bytearray(data), 0
+    for index in sorted(referenced):
+        if 0 <= index < len(originals) and originals[index] in values:
+            struct.pack_into('<i', out, start + 4 * index, values[originals[index]])
+            changed += 1
     return bytes(out), changed
+
+
+SHORT = []  # (new values needed, free padding words) of each script that could not be retargeted
 
 
 def safe_copies(args, mapping, archive, handle, second):
@@ -145,10 +113,9 @@ def safe_copies(args, mapping, archive, handle, second):
         found = gsdt(data)
         if not found:
             continue
-        cutscene = cutscene_loads(data)
+        # Every value that names a fighter's file gets its place (the same placement as before the battle records were left alone: a placement that works), but only the cutscene
+        # loads are pointed at it (see retarget).
         for at in range(found[0], found[0] + found[1] - 3, 4):
-            if (at - found[0]) // 4 not in cutscene:
-                continue
             raw_value = struct.unpack_from('<i', data, at)[0]
             if args.faces and 2148 <= raw_value <= 2438:
                 faces.add(raw_value)
@@ -315,6 +282,8 @@ def main():
         data, changed = renumber(handle.read(size), mapping, values)
         (out / f'{index}_{archive.names[index]}').write_bytes(data)
         print(f'{index}_{archive.names[index]}: {len(data)} bytes, {changed} fighter files renumbered')
+    if SHORT:
+        print(f'{len(SHORT)} scripts need more new table values than their padding holds (needed, free): {SHORT[:12]}')
 
 
 if __name__ == '__main__':

@@ -225,3 +225,11 @@ differ because the mod keeps the original's costume models and move scripts wher
 Not matching yet: Trunks part 0 (stops at flip 493 in scene B although every load of scripts 216 to 218 is identical to the DX's) and the battle settings of at least Trunks part 1 (the record's words +8 and +0xC, the
 DX has 4 and 1, the mod 0 and 0: they come from neither the script's table, nor `Demo_EN.pak`, nor `Menu.pak`, nor the 9 changed bytes of the DX executable as far as tried), so rule 1 ("won when the time runs out")
 and the time limit are missing there. A picture comparison at fixed flips is useless (the two runs drift apart); the dialogue captures need an event, not a flip. The adventure stays out of `data/mods/DX-Mod`.
+
+### Trunks parts 0 and 1 clear as on the DX disc, and why (2026-12-07, night)
+
+Growing a script's value table breaks it (the game reads a battle's rule and time limit relative to the table's end: with the table grown, part 1 lost its rule 1), and changing a word everywhere it appears turns the
+battle record's fighter into the placeholder's. The way that works (`add_adventure.py`, `retarget`): the words that a COMMAND names (loads, and the constants the script machine uses to load, op 0 and op 8) are
+pointed in place at the relocated file; the words no command names (the battle record, read by position) keep the file number that says who fights and only get the renumbering (127 to 134 ...). Placement of
+each file as before (the smallest free placeholder pack whose buffer, the base size rounded up to a power of two, holds it). Result: **part 0 clears (rule 1, reward 556) and part 1 clears (rule 1, rewards 557-464), as on the DX disc**.
+The whole story is being swept on the DX disc and with this mod (`work/adv/run_full.ps1`, 4 jobs, low priority) to compare every part's result and fighters.

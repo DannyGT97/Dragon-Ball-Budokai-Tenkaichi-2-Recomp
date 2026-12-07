@@ -120,6 +120,9 @@ def main():
                 p17[61] = spare
             p17[0:4] = bytes(targets)
             p17[4:8] = bytes(costs)
+            # Byte 8 is the slot R3 alone takes (read at 0x23DD54: the directional pad picks slots 0 to 3 for buttons 14, 15, 13 and 8, and with none the signed byte at 8 is
+            # the slot; BT2's Goku has 0, 1, 2, ff for the base and the three Super Saiyans: the form's own level, so each R3 goes up one). Here always the next form.
+            p17[8] = 0 if ahead else 0xFF
             merged[17] = bytes(p17)
             (out / f'{FIRST_PACK + 9 * spare + k}_BT4_Goku_{spare}_{k + 1}p.pak').write_bytes(pack(merged, first))
         for k in range(6, 9):  # animations, effects, move scripts: BT2's Goku's, as they are
