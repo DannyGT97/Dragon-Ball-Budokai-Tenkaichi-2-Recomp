@@ -42,6 +42,9 @@ crash below; the user asked to end them): check `tasklist` before a build or a c
 **The Yamcha crash (the user's session of 2026-12-07):** fighter 10, costume 5, pause menu 5 opened, then `Unsupported unaligned word read at 0x00000005` (last guest branch
 0x261C34 to 0x28BB60). Not reproduced in a CPU fight (versus pause menu 0, headless or off-screen window): needs the mode (Practice?), what was chosen in the pause menu, and whether
 other added costumes do the same. GT Goku's save record (98) is unlocked in the built exes of 2026-12-07 12:22: waiting for the user's try.
+**Step 1 (adventure), 2026-12-07:** the DX's adventure is in `data/mods/DX-Mod` (built by `tools/mods/build_dx_mod.py`; the cause of the old crashes and the method are in
+[ADVENTURE_PLAN](../plans/mods/ADVENTURE_PLAN.md)): 185 of 200 parts run headless, 12 stop as on the DX disc itself, 3 fail only with the mod (episode 6 part 4, episode 9 part 2, episode 19 part 2). Waiting for the
+user's look in play (faces, costumes, texts, the three parts). Next: those three parts; Trunks part 2 and the ten `0x0109D261` parts (a port limit also on the DX disc); then steps 2 to 5.
 **The idea behind it (the user, 2026-12-06):** use the DX mod, but a DX character that replaces an original one goes into a free slot
 of ours, so nothing is ever replaced. That needs a correct mapping: the DX's replacing characters are specific numbers and do not match
 the free slots we add (the table above is that mapping for fighters; every script, record and costume table naming a DX number must go

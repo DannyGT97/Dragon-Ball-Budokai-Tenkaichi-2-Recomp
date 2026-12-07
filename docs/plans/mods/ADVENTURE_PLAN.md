@@ -179,3 +179,12 @@ of the mod; 19 fail only with the mod**: episode 3 parts 0 and 1, episode 4 part
 too large for its buffer; episode 3's scripts name `Tora` (entry 2179, 256 bytes on the base disc, 747,536 on the DX), relocated and still failing, so the loader may take its size from somewhere else for those files.
 The 19 are listed in `work/adv/only_mod_fail.txt` (local). Not copied into the user's `data/mods/DX-Mod` yet: it would crash in those parts, where the original game does not.
 Also found: the DX executable differs from the retail one in 9 bytes (five data bytes at 0x36F990 to 0x36F99A and four after the program segments), which a mod cannot carry; their meaning is unknown.
+
+### Installed in the mod (2026-12-07)
+
+`build_dx_mod.py` now also takes, besides the scripts, the faces and the safe copies: the DX's story models (`ZS2US_2` 2111 to 2999 that differ, kept at their entry), the DX's changed story maps and voices
+(`ZS2US_1` 2439 to 13233, entry 0 to 32) and its dialogue texts and scene pictures (`ZS2US_1` 793 to 2147, names `TXT` and `SCR` only: not the select screen's pictures). Part 3,0 and fifteen more parts needed the maps
+(`MAP_*` of entries 2439 and up): a script names the DX's map by index. Final sweep of the 200 parts on the retail disc with this mod: **185 run to their end (83 cleared, 102 lost with the CPU on both sides),
+12 stop as they also do on the DX disc (limits of the port, ten of them `Unsupported unaligned word read at 0x0109D261`), 3 fail only with the mod: episode 6 part 4 (frame budget), episode 9 part 2 and episode 19 part 2
+(`out-of-bounds guest memory access` in a pack's relocation)**. No part fails that did not already fail in the first sweep. The mod is installed as `data/mods/DX-Mod` (707 MB, the previous one kept outside
+`data/mods`, in `work/adv/DX-Mod-before`). Not yet seen by the user: the scenes' look (costumes, faces, texts) is unchecked, only that the parts run and score as the DX disc's do.
