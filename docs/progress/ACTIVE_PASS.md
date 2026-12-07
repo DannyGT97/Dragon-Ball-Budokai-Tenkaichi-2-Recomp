@@ -22,6 +22,16 @@ character, costume or technique: everything the DX adds comes as extras. Costume
 the stop, scene B's Future Gohan cutscene pack (134, costume 2) is, and a second failure follows at flip 652; details and next checks in
 [ADVENTURE_PLAN](../plans/mods/ADVENTURE_PLAN.md) ("Part 0 bisected"). Steps 2 to 5 not started. The repository moved to its own history
 (`DannyGT97/Dragon-Ball-Budokai-Tenkaichi-2-Recomp`, release v0.1.0); the earlier history stays local in the branch `old-history`.
+**From the user's try of 2026-12-07 (last to fix):** GT Goku (base, 98) still does not transform in a fight. Goku (Mid)'s audio at his transformation is now right (nothing changed
+by us: closed). Kid Gohan's added costumes 4 and 5 have their cameras right; **costume 6 does not**: only at the start of the camera, before the technique runs, in both the
+Gekiretsu Madan and the ultimate (the picture shows the sky with the HUD and the technique's name, no fighters). The user's goal: finish every phase and leave the DX mod all working.
+**Findings of 2026-12-07 on those two (nothing built or tried yet):** *GT Goku (98)*: his pack names 75 (byte `4b`) and the mod's record for 98 names it (byte 12), but
+`reserve_slots.cpp` unlocked only fighters from 134 up in the in-RAM save, and 98's save record is 97's (shared): a source record that was never unlocked is the hypothesis, so
+98 is now unlocked too (a source edit, **not built**: the user's game was open, so no exe was replaced; build Release when it is closed, delete `build/probe/Release/bt2-entry-probe.ilk`
+first, then ask the user to try). The DX also gives 75 a form back to 98 (record 75 byte 12 = `62`), which the mod does not copy (75 is the original's). *Kid Gohan (4) costume 6*: the mod's
+packs 4 and 5 differ from 6 only in the model and texture parts (part 2: 302,208 / 337,744 / 400,416 bytes; parts 3 and 4: 153,600 / 142,528 / 138,816); the model's header floats, the
+skeleton and part 17 are the same, so the cause is not found by comparing files: find it by running the technique's start in a fight (`BT2_START_BATTLE` with the costume, the pad script
+for the Gekiretsu Madan) and reading what the camera aims at.
 **The idea behind it (the user, 2026-12-06):** use the DX mod, but a DX character that replaces an original one goes into a free slot
 of ours, so nothing is ever replaced. That needs a correct mapping: the DX's replacing characters are specific numbers and do not match
 the free slots we add (the table above is that mapping for fighters; every script, record and costume table naming a DX number must go

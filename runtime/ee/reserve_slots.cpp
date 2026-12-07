@@ -231,7 +231,7 @@ void builder(std::uint8_t* rdram,R5900Context* ctx,PS2Runtime* base) {
     if(const std::uint32_t save=word(ram,save_pointer)&0x1FFFFFF)
         for(const auto& forms:slots)
             for(const std::uint32_t number:forms) {
-                if(number<134)continue; // The game's own fighters keep their records.
+                if(number<134 && number!=98)continue; // The game's own fighters keep their records; 98 is the hole a mod fills (its record is 97's: unused, never offered).
                 const std::uint32_t record=save+(number<save_first_late?save_records:save_records_late)+4*number;
                 std::uint16_t costumes,unlocked;std::memcpy(&costumes,ram.data()+record,2);std::memcpy(&unlocked,ram.data()+record+2,2);
                 if(!unlocked){unlocked=1;std::memcpy(ram.data()+record+2,&unlocked,2);note("fighter "+std::to_string(number)+" unlocked in the save (record "+hex(record)+")");}
