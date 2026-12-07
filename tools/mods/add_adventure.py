@@ -38,29 +38,106 @@ def gsdt(data):
     return None
 
 
+def cutscene_loads(data):
+    """The indexes of the script's values that a cutscene character load (command 4001: slot, costume pack, animation script) names. Only those may be moved to another file: the same
+    numbers elsewhere (the battle record) say which fighter and costume fight, and the game derives the fighter from them."""
+    import story_scenes
+    out = set()
+    try:
+        for code in story_scenes.scene(data).values():
+            for op, args in code:
+                if op == 4001:
+                    out.update(index for index, _ in args[1:3])
+                elif op == 4005:
+                    out.update(index for index, _ in args[1:2])
+                elif op == 1009:
+                    out.update(index for index, _ in args[0:1])
+    except Exception:  # A script the parser cannot read has no cutscene loads.
+        pass
+    return out
+
+
 def renumber(data, mapping, values=None):
-    """The script with each file number of a fighter in `mapping` moved to its new number; returns (data, how many values changed)."""
+    """The script with each file number of a fighter in `mapping` moved to its new number, and each cutscene load (see cutscene_loads) of a file in `values` pointed at the new file
+    through a NEW value appended to the script's table: a word of the table is shared by every command that names it, and the same number in the battle record says which
+    fighter and costume fight. Returns (data, how many values changed)."""
     found = gsdt(data)
     if not found:
         return data, 0
     start, size = found
     out, changed = bytearray(data), 0
+    originals = struct.unpack_from(f'<{size // 4}i', data, start)
     for at in range(start, start + size - 3, 4):
         value = struct.unpack_from('<i', out, at)[0]
         x = value - FIGHTER_FILES
-        if values and value in values:
-            struct.pack_into('<i', out, at, values[value])
-            changed += 1
-        elif 0 <= x < 9 * 140 and x // 9 in mapping:
+        if 0 <= x < 9 * 140 and x // 9 in mapping:
             struct.pack_into('<i', out, at, FIGHTER_FILES + 9 * mapping[x // 9] + x % 9)
             changed += 1
+    if values:
+        out, more = retarget(bytes(out), originals, values)
+        changed += more
+    return bytes(out), changed
+
+
+def retarget(data, originals, values):
+    """Points each cutscene load whose original value is in `values` at a new value appended to the table; the sections after the table move down."""
+    import story_scenes
+    start, size = gsdt(data)
+    section, gscd, a = None, None, struct.unpack_from('<I', data, 4)[0]
+    while a + 16 <= len(data):
+        tag, head, length = data[a:a + 4], *struct.unpack_from('<2I', data, a + 4)
+        if tag == b'GSCD':
+            gscd = a
+        if tag == b'GSDT':
+            section = a
+        a += max(head + length, 16)
+    if section is None or gscd is None:
+        return data, 0
+    out, extra, index_of = bytearray(data), [], {}
+    gscd_head, gscd_size = struct.unpack_from('<2I', data, gscd + 4)
+    a, end = gscd + gscd_head, gscd + gscd_head + gscd_size
+    changed = 0
+    while a + 16 <= end:
+        tag, head, length = data[a:a + 4], *struct.unpack_from('<2I', data, a + 4)
+        if tag == b'GSAC':
+            code, k = a + head, 0
+            while k < length // 4:
+                word = struct.unpack_from('<I', data, code + 4 * k)[0]
+                k += 1
+                if not word:
+                    continue
+                op, count = word >> 16, (word >> 8) & 0xFF
+                for j in range(count):
+                    if k >= length // 4:
+                        break
+                    arg_at = code + 4 * k
+                    arg = struct.unpack_from('<I', data, arg_at)[0]
+                    index = arg >> 8
+                    wanted = (op == 4001 and j in (1, 2)) or (op == 4005 and j == 1) or (op == 1009 and j == 0)
+                    if wanted and 0 <= index < len(originals) and originals[index] in values:
+                        new_value = values[originals[index]]
+                        if new_value not in index_of:
+                            index_of[new_value] = size // 4 + len(extra)
+                            extra.append(new_value)
+                        struct.pack_into('<I', out, arg_at, (index_of[new_value] << 8) | (arg & 0xFF))
+                        changed += 1
+                    k += 1
+        a += max(head + length, 16)
+    if not extra:
+        return data, 0
+    table_end = start + size
+    pad = (-(size + 4 * len(extra))) % 16
+    block = struct.pack(f'<{len(extra)}i', *extra) + bytes(pad)
+    out[table_end:table_end] = block
+    struct.pack_into('<I', out, section + 8, size + len(block))
+    struct.pack_into('<I', out, 8, struct.unpack_from('<I', data, 8)[0] + len(block))
     return bytes(out), changed
 
 
 def safe_copies(args, mapping, archive, handle, second):
     """{script value: new value} after copying each file the scripts use that a mod cannot leave at its entry (the files of a renumbered fighter: packs 0 to 5 and animation scripts 8; costume
     packs past the base disc's count; the story models E_*.pak of the modified disc that differ from the base disc's) whole into the smallest unused placeholder pack of the base disc large enough."""
-    wanted = set()
+    wanted, faces = set(), set()
     for index in range(args.first, args.last + 1):
         offset, size = archive.entries[index]
         handle.seek(archive.base + offset)
@@ -68,8 +145,15 @@ def safe_copies(args, mapping, archive, handle, second):
         found = gsdt(data)
         if not found:
             continue
+        cutscene = cutscene_loads(data)
         for at in range(found[0], found[0] + found[1] - 3, 4):
-            entry = struct.unpack_from('<i', data, at)[0] - 13234
+            if (at - found[0]) // 4 not in cutscene:
+                continue
+            raw_value = struct.unpack_from('<i', data, at)[0]
+            if args.faces and 2148 <= raw_value <= 2438:
+                faces.add(raw_value)
+                continue
+            entry = raw_value - 13234
             x = entry - 30985
             if 0 <= x < 9 * 140 and (x % 9 < 6 or x % 9 == 8):
                 wanted.add(entry)
@@ -125,6 +209,18 @@ def safe_copies(args, mapping, archive, handle, second):
         (zs2 / f'{target}_{second.names[target]}').write_bytes(handle.read(size))
         values[13234 + source] = 13234 + target
         print(f'entry {source} {second.names[source]!r} ({size}) -> entry {target} (base size {fit[0]})'.encode('ascii', 'replace').decode())
+    for face in sorted(faces):
+        offset, size = archive.entries[face]
+        fit = next((item for item in free if 1 << (item[0] - 1).bit_length() >= size), None)
+        if fit is None:
+            raise SystemExit(f'no unused placeholder entry is large enough for the face pack {face} ({size} bytes)')
+        free.remove(fit)
+        target = fit[1]
+        handle.seek(archive.base + offset)
+        (zs2 / f'{target}_{second.names[target]}').write_bytes(handle.read(size))
+        values[face] = 13234 + target
+    if faces:
+        print(f'{len(faces)} face packs of the modified disc moved to placeholder entries (the original face region stays)')
     return values
 
 
@@ -145,6 +241,8 @@ def main():
                         'which the scripts and the tables of the game name by number')
     parser.add_argument('--changed', action='append', default=[], help='<first>:<last>[:<name prefix>,...]: the entries of ZS2US_1.AFS in that range that differ from the base disc (needs --safe-packs), as the '
                         'modified disc has them (its story maps, texts and voices); a prefix list keeps only entries whose name starts with one of them')
+    parser.add_argument('--faces', action='store_true', help='the face packs the scripts name (the FCE_*.pak of the modified disc, 2148 to 2438) are copied into unused placeholder entries and the scripts '
+                        'point there: the original face region stays, so the face lookups of the game itself stay right (needs --safe-packs)')
     parser.add_argument('--costumes', type=Path, help='the costumes.txt of the mod: the placeholder packs it fills are not used')
     args = parser.parse_args()
     mapping = dict(DEFAULT_MAP)

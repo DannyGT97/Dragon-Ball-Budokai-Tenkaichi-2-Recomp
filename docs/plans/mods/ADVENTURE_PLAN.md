@@ -201,3 +201,16 @@ which script words are slots (compare the DX's and the mod's words of a part aga
 98, costumes as the mod numbers them) and keep the original's roster order for the select screens (the user's rule: no visible reordering). The face region taken whole from the DX also changes the game's own face lookups
 (the pre-battle portraits come out wrong): the scripts' face values should be translated to the retail face entries instead of replacing the region (the DX's new faces placed in free entries). Until then the adventure
 is **not installed**: `data/mods/DX-Mod` is the mod before it (the one with the new fighters and costumes), and the one with the adventure is `work/adv/DX-Mod-adventure` (local, not for play).
+
+### The teams: found and mostly fixed (2026-12-07, later)
+
+**Cause of the wrong teams:** a number in a script's table (GSDT) is shared by every command that names it. The relocation to safe placeholders had rewritten the table word itself, so the battle record
+(which names a fighter and costume by the same file number: `0x3B26E8`, word +0x20 the file, +0x2C the fighter, +0x30 the costume) pointed at the placeholder's fighter (a Pan, a Cooler's first form).
+**Fix (`tools/mods/add_adventure.py`, `retarget`):** the table keeps its words; the cutscene loads (commands 4001 slot, pack and animation script; 4005 the face; 1009 the lead character's model) get a NEW word appended
+to the table (the table grows by padding to 16 bytes, the section and the header's end offset are updated) and their argument points there. Only the file numbers of the DX's new fighters are renumbered
+in place (127 to 134 and so on: 107 is 136 in the mod, which is what the battle record must say). The same story models, maps, texts and voices as before are taken.
+**Measured with `tools/mods/story_compare.py`** (episodes 0 and 8, the `Fight:` lines of both runs): 14 of 20 parts load exactly the fighters and costumes the DX disc loads, and the other differences in episode 0
+are the intended renumbering (the DX's fighter 107 is 136 here). Open: the Trunks parts (8,0 stops at flip 493 again; 8,1 depends on the faces below) and part 0,15.
+**Faces:** the face packs cannot be moved into the `ZS2US_2` placeholders (the face loader takes `ZS2US_1` entries only: part 8,1 and 0,15 fail with an out-of-bounds access when its values name `13234 + n`), and
+taking the DX's whole region (`--entries 2148:2438`) reorders the game's own face lookups (the pre-battle portraits come out wrong). Next: find unused entries of `ZS2US_1` large enough (the original face region
+has duplicates and blank entries) and put the faces the scripts name there, or find the game's table from fighter to face and extend it.

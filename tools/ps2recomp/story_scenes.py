@@ -85,7 +85,7 @@ def sections(data):
     while a+16<=len(data):
         tag,head,size=data[a:a+4],*struct.unpack_from('<2I',data,a+4)
         if tag!=b'EOFC':found[tag]=(a+head,size)
-        a+=head+size
+        a+=max(head+size,16) # A section of no length would never advance.
     return found
 
 
@@ -100,8 +100,8 @@ def scene(data):
     start,size=sections(data)[b'GSCD'];blocks={};a=start
     while a+16<=start+size:
         tag,head,length,number=data[a:a+4],*struct.unpack_from('<3I',data,a+4)
-        if tag==b'GSAC':blocks[number]=instructions(data[a+head:a+head+length]);a+=head+length
-        elif tag==b'EOFC':a+=head
+        if tag==b'GSAC':blocks[number]=instructions(data[a+head:a+head+length]);a+=max(head+length,16)
+        elif tag==b'EOFC':a+=max(head,16) # A zero length would never advance.
         else:break
     return blocks
 
