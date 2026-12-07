@@ -32,6 +32,16 @@ first, then ask the user to try). The DX also gives 75 a form back to 98 (record
 packs 4 and 5 differ from 6 only in the model and texture parts (part 2: 302,208 / 337,744 / 400,416 bytes; parts 3 and 4: 153,600 / 142,528 / 138,816); the model's header floats, the
 skeleton and part 17 are the same, so the cause is not found by comparing files: find it by running the technique's start in a fight (`BT2_START_BATTLE` with the costume, the pad script
 for the Gekiretsu Madan) and reading what the camera aims at.
+**Where things run (the user, 2026-12-07):** everything is done in this checkout (`D:/Proyectos/Recomps/BT2-DX-Recomp`), which is also where the user plays: after a build, copy
+`bt2-game.exe`, `bt2-launcher.exe` and `bt2-entry-probe.exe` from `build/probe/Release` to the root of this folder (the previous ones as `*.exe.old`, ignored by git), never while one of
+them runs (check with `tasklist`; close nothing unless the user says so). An older copy of the project on the Desktop is not used any more; the exes in this root were stale until 2026-12-07.
+`build/probe` here had been copied from that old copy and stayed bound to its sources (a build said "no work to do" for any edit made here); it was reconfigured on 2026-12-07 with
+`-G "Ninja Multi-Config" -DBT2_GPU_GS=ON -DBT2_BUILD_GENERATED_PROBE=ON -DBT2_BUILD_KERNEL_PAYLOAD=ON -DBT2_BUILD_STARTUP_KERNEL_PAYLOAD=ON` (a full Release build took 9 minutes at low
+priority, 6 jobs). **Known: after the game is closed (or crashes) its launcher and `bt2-entry-probe.exe` processes sometimes stay alive, locking the exes** (seen 2026-12-07 after the Yamcha
+crash below; the user asked to end them): check `tasklist` before a build or a copy.
+**The Yamcha crash (the user's session of 2026-12-07):** fighter 10, costume 5, pause menu 5 opened, then `Unsupported unaligned word read at 0x00000005` (last guest branch
+0x261C34 to 0x28BB60). Not reproduced in a CPU fight (versus pause menu 0, headless or off-screen window): needs the mode (Practice?), what was chosen in the pause menu, and whether
+other added costumes do the same. GT Goku's save record (98) is unlocked in the built exes of 2026-12-07 12:22: waiting for the user's try.
 **The idea behind it (the user, 2026-12-06):** use the DX mod, but a DX character that replaces an original one goes into a free slot
 of ours, so nothing is ever replaced. That needs a correct mapping: the DX's replacing characters are specific numbers and do not match
 the free slots we add (the table above is that mapping for fighters; every script, record and costume table naming a DX number must go
