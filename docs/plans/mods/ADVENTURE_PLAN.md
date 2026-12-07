@@ -141,3 +141,15 @@ costume) are therefore a free of a block whose header was overwritten: **heap co
 text over the heap's bookkeeping. The cause is a file loaded into a buffer smaller than the file (a size taken from a table that is not the rebuilt archive's), or a file loaded twice. Nothing identifies which file yet.
 The Yamcha crash not repeating after the rebuild of 2026-12-07 does not prove it is gone: a different layout of the same corruption may land elsewhere. Next: log each disc read with its destination and size
 (`BT2_DISC_READ_LOG` already writes offsets) next to the heap allocation sizes the game requests, and find the read whose size exceeds its buffer; compare with the DX disc run, where the same reads fit.
+
+### Part 0 bisected to one file (2026-12-07, headless, retail disc)
+
+A passing base was found: the DX's whole `ZS2US_1.AFS` (a mod folder holding a hard link to `data/mods/DX/DATA/ZS2US_1.AFS`) + the DX's fighter files `ZS2US_2` 30985 to 32244 as entries + its story models
+(2111 to 3000) + its own `progress_chara_param.dat` clears part 0 as the DX disc does (3486 flips, scenes 217-218, rule 1, reward 556). `data/mods/DX-Mod` laid on top of it fails with the heap crash
+(`Unsupported unaligned word read at 0x00740072`). Splitting DX-Mod by file kind and index range (`work/adv/split_mod.py`, local) gives **one file: `31473_Trunks_5_3p.pak`, DX-Mod's added third costume of Kid
+Trunks** (the original's first pack with the DX's parts 0 to 11). Everything else in DX-Mod (the other costume packs, the new fighters 134 to 139 and 98, the helpers, the record patches, the roster files)
+passes on top of that base. So a *hybrid* costume pack, which works in a fight, corrupts the heap when the story scene loads it as a cutscene character (the same family as the Yamcha pause crash with a
+hybrid fifth costume). Mixed layouts do not work yet: a whole-file `ZS2US_1` plus entry mods of the same archive stops the port at start, and the retail `ZS2US_1` with the renumbered scripts still stops
+at flip 493 even with the DX's whole Trunks pack in the 31473 slot, so there is a second, separate cause in the retail `ZS2US_1` entries (not the scripts, faces or models). Next: (1) read the hybrid
+pack's parts beyond 11 against the DX pack's (sizes and the part table at the head of the pack) to see what the cutscene loader sizes by; (2) find the `ZS2US_1` entries the passing base has and the retail
+lacks, by the same bisection with entries instead of the whole file (the passing base split into index ranges laid on the retail archive).
