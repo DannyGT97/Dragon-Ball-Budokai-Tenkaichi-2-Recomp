@@ -7,7 +7,7 @@ can be resumed; --again reruns them. Each case's picture at a chosen flip is kep
 switch is the case's BT2_START_BATTLE text); the memory dumps of passing cases are deleted. Interpreted
 entries are collected in <out>/interpreted.txt for the discovery loop. Everything stays in ignored work/.
 """
-import argparse,json,os,subprocess,sys,time
+import os,argparse,json,os,subprocess,sys,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -97,7 +97,7 @@ def run_case(case,disc,out,frames,stall,pictures=(),switch='BT2_START_BATTLE',la
     for suffix in DUMPS:Path(str(report)+suffix).unlink(missing_ok=True)
     for ppm in ppms:
         if ppm.exists():to_png(ppm)
-    if ok and not interpreted:report.unlink();log.unlink()
+    if ok and not interpreted and not os.environ.get('BT2_SWEEP_KEEP'):report.unlink();log.unlink() # BT2_SWEEP_KEEP=1 keeps every case's report and log (the story capture compares them)
     return row,interpreted
 
 

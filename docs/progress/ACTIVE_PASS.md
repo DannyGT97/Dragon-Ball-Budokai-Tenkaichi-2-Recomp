@@ -17,7 +17,7 @@ character, costume or technique: everything the DX adds comes as extras. Costume
 4. **The three Goku fixes**: Kid Goku's added costumes (Gekiretsu Madan and the ultimate's cameras, the tail's animation), GT Goku's
    transformation (pack names 75; unlock, target costume, ki cost; look for his SSJ and SSJ3 in the DX), Goku (Mid)'s missing audio at his Super
    Saiyan (138's voice pack and lines, the transformation's sound entry). Details in the list below.
-5. **A study of BT4's characters in a separate BT4-Mod** (ISO `D:\Roms\PS2\DBZ BT4\SLUS_219.78.DBZBT4B14REV2ENG.iso`).
+5. **A study of BT4's characters in a separate BT4-Mod** (ISO `D:\Roms\PS2\DBZ BT4\SLUS_219.78.DBZBT4B14REV2ENG.iso`). **2026-12-07: the disc is BT3's engine; its file index is decoded (`tools/mods/bt4_index.py`, tables in `BIN/DBZ4.BIN`: u16 sector counts); the next step is finding which character number is Goku (End) and comparing its 25-part model pack with BT2's costume pack ([BT4_STUDY](../plans/mods/BT4_STUDY.md)).**
 **Done so far on step 1 (2026-12-07):** `add_adventure.py --entries` takes the DX's face region whole; Trunks part 0 bisected headless: the faces are not
 the stop, scene B's Future Gohan cutscene pack (134, costume 2) is, and a second failure follows at flip 652; details and next checks in
 [ADVENTURE_PLAN](../plans/mods/ADVENTURE_PLAN.md) ("Part 0 bisected"). Steps 2 to 5 not started. The repository moved to its own history

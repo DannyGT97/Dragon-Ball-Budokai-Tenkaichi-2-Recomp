@@ -188,3 +188,16 @@ Also found: the DX executable differs from the retail one in 9 bytes (five data 
 12 stop as they also do on the DX disc (limits of the port, ten of them `Unsupported unaligned word read at 0x0109D261`), 3 fail only with the mod: episode 6 part 4 (frame budget), episode 9 part 2 and episode 19 part 2
 (`out-of-bounds guest memory access` in a pack's relocation)**. No part fails that did not already fail in the first sweep. The mod is installed as `data/mods/DX-Mod` (707 MB, the previous one kept outside
 `data/mods`, in `work/adv/DX-Mod-before`). Not yet seen by the user: the scenes' look (costumes, faces, texts) is unchecked, only that the parts run and score as the DX disc's do.
+
+### The user's try: the teams are wrong (2026-12-07) and the automation
+
+In play the pre-battle screens show the wrong fighters (Saiyan saga: Pan where Nappa should be, Cooler's first form where Kid Gohan; Trunks: Super Baby 1 for Trunks and Mecha Frieza for Future Gohan), and the new
+fighters in a fight (Goku Early) keep the techniques and voices of other fighters (an Ozaru's voice, Mecha Frieza's moves) while the models and cutscenes are right. **Cause (measured, not yet fixed):** the fighters a story
+battle loads are not the DX's. `tools/mods/story_compare.py` compares the `Fight: side N loads fighter F, costume C` lines of two sweeps that keep their logs (`BT2_SWEEP_KEEP=1`; for the DX disc add a hook-only mod,
+a folder with a `mod.txt` and a `costumes.txt`, so the log lines exist). On episodes 0 and 8 only 5 of 20 parts load the same fighters as the DX disc, e.g. episode 0 part 6: the DX loads fighter 107 (its Goku Early,
+costume 2) and 13 (costume 6); the mod loads 32 (costume 6) and 86 (costume 3). The fighter numbers are therefore **not** taken straight from the scripts' words: they go through a table that the DX reordered and
+that this mod leaves as the original has it (the select screen's roster, `ZS2US_1` entry 1351 part 10, 84 slots of 0x2C bytes, which the DX orders differently; the story's team words probably name roster slots). Needed: find
+which script words are slots (compare the DX's and the mod's words of a part against the fighters the DX disc loads), then translate each DX slot to the fighter's number in this mod (the new fighters at 134 to 139 and
+98, costumes as the mod numbers them) and keep the original's roster order for the select screens (the user's rule: no visible reordering). The face region taken whole from the DX also changes the game's own face lookups
+(the pre-battle portraits come out wrong): the scripts' face values should be translated to the retail face entries instead of replacing the region (the DX's new faces placed in free entries). Until then the adventure
+is **not installed**: `data/mods/DX-Mod` is the mod before it (the one with the new fighters and costumes), and the one with the adventure is `work/adv/DX-Mod-adventure` (local, not for play).
