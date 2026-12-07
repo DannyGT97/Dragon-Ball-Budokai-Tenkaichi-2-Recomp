@@ -123,3 +123,11 @@ files not yet added.
 Also ruled out (same day): the DX's non-pack files (k 6 to 8) of fighters 54, 5 and 47, the costume packs of 47, 5 and 54 (k 0 and 1) laid over the mod's. Laying the size-different `ZS2US_1`
 entries 800 to 2147 and 2439 to 2800 (menus, portraits) over it stops the port at its start (those entries belong with the original's code and screens). Part 0 stays open; the
 adventure replacements are not in the mod.
+
+### Same crash site as the Yamcha report (2026-12-07)
+
+Putting the DX's whole `ZS2US_1.AFS` (a hard link to `data/mods/DX/DATA/ZS2US_1.AFS` as a mod folder) with `DX-Mod` on the retail disc, part 0 fails with `Unsupported unaligned word read at
+0x00740072` and `Last guest branch: from 0x261C34 to 0x28BB60` (ra 0x261C3C): **the same branch as the user's pause-menu crash with Yamcha's fifth costume** (read at `0x00000005`, same branch), so a
+common function, `FUN_0028BB60` (0x28BB60 to 0x28BC04: it tests the global at gp-0x409C and its argument, then walks a structure), is reached with a bad pointer in both. Adding to it the DX's story model files
+(`ZS2US_2` 2111 to 3000) or the DX's own `progress_chara_param.dat` changes nothing. Next: find what the caller at 0x261C34 passes (the chain of calls before it with `BT2_CALLS_LOG`/`BT2_PHASE_STOP=28BB60`,
+registers a0 and the structure it walks) in both failures; the cause may be one bug that also explains the Yamcha crash and part 0.
