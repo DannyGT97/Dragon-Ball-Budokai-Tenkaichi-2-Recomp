@@ -17,6 +17,13 @@ anyone ([adding fighters](../../guides/ADDING_FIGHTERS.md)). Read-only so far; n
   BT4's models and move formats are not BT2's, so each file needs a converter or has to be found to be the same format; the BT3 and BT4 character formats are not documented
   in this repository.
 
+## Second look (2026-12-07)
+
+The first 4 KB of `PZS4US0.AFS` and `PZS4US2.AFS` is not a table of entries: from word 20 on it holds PS2 graphics packets (GIF tags `0x10000000`, `0x50000207`, `0x8003`, then
+pixel data), so the archives are plain concatenated data with no index of their own; the index of files (offset and size per entry, as the BT3 releases keep it) is most likely in the
+executable or in `BIN/DBZ4.BIN`, with `PZS4US.DIR` only naming the three archives. Next step: find the table in `SLUS_219.78` or `DBZ4.BIN` (a list of 8-byte pairs whose
+offsets are sector multiples and rise towards the archive's size), then list the entries.
+
 ## Next
 
 1. Decode the container header of `PZS4US0.AFS` (the first words suggest a count and offsets, perhaps a directory of 8-byte entries) and list its entries.

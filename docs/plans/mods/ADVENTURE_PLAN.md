@@ -119,3 +119,7 @@ the `ZS2US_1` entries 800 to 2147 and after 2439 whose size differs (menus, port
 Last run of the day: adding the DX's nine files of Kid Trunks (54) on top of the failing configuration stops the port at its start (2 s, `Unsupported or out-of-bounds guest memory access`, before any scene), so those
 files cannot simply be laid over the mod's own costume packs of 54; the fighters 5, 47 and 48 were not tried alone. Part 0 remains open; the control (`data/mods/DX` alone clears it) says the data to find is in the DX
 files not yet added.
+
+Also ruled out (same day): the DX's non-pack files (k 6 to 8) of fighters 54, 5 and 47, the costume packs of 47, 5 and 54 (k 0 and 1) laid over the mod's. Laying the size-different `ZS2US_1`
+entries 800 to 2147 and 2439 to 2800 (menus, portraits) over it stops the port at its start (those entries belong with the original's code and screens). Part 0 stays open; the
+adventure replacements are not in the mod.
