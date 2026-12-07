@@ -73,8 +73,6 @@ def safe_copies(args, mapping, archive, handle, second):
             x = entry - 30985
             if 0 <= x < 9 * 140 and (x % 9 < 6 or x % 9 == 8):
                 wanted.add(entry)
-            elif 2111 <= entry < 3000 and entry != 2170:
-                wanted.add(entry)
     base, base_handle = Archive(args.safe_packs, 'DATA/ZS2US_2.AFS'), open(args.safe_packs, 'rb')
     base_handle.seek(base.base + base.entries[2170][0])
     records = base_handle.read(base.entries[2170][1])
@@ -143,6 +141,10 @@ def main():
     parser.add_argument('--safe-packs', type=Path, metavar='BASE_ISO', help='the files the scripts use of a renumbered fighter (costume packs and animation scripts) are copied whole into unused '
                         'placeholder entries of the base disc that are at least as large (a story script loads a file into a buffer sized by the base disc entry, which the spare fighters" '
                         'small placeholders overflow: docs/plans/mods/ADVENTURE_PLAN.md)')
+    parser.add_argument('--models', action='append', default=[], help='<first>:<last>: the entries of ZS2US_2.AFS in that range that differ from the base disc (needs --safe-packs), kept at their entry: the story models, '
+                        'which the scripts and the tables of the game name by number')
+    parser.add_argument('--changed', action='append', default=[], help='<first>:<last>[:<name prefix>,...]: the entries of ZS2US_1.AFS in that range that differ from the base disc (needs --safe-packs), as the '
+                        'modified disc has them (its story maps, texts and voices); a prefix list keeps only entries whose name starts with one of them')
     parser.add_argument('--costumes', type=Path, help='the costumes.txt of the mod: the placeholder packs it fills are not used')
     args = parser.parse_args()
     mapping = dict(DEFAULT_MAP)
@@ -166,6 +168,42 @@ def main():
         print(f'{second.names[source]} -> entry {target} ({second.names[target]}), scripts: {13234 + source} -> {13234 + target}')
     if args.safe_packs:
         values.update(safe_copies(args, mapping, archive, handle, second))
+    for item in args.changed:
+        words = item.split(':')
+        first, last = int(words[0]), int(words[1])
+        prefixes = tuple(words[2].split(',')) if len(words) > 2 else ()
+        base_ones = Archive(args.safe_packs, 'DATA/ZS2US_1.AFS')
+        count = 0
+        with open(args.safe_packs, 'rb') as base_handle:
+            for index in range(first, min(last, len(archive.entries) - 1) + 1):
+                if prefixes and not archive.names[index].split('_', 1)[0] in prefixes:
+                    continue
+                offset, size = archive.entries[index]
+                handle.seek(archive.base + offset)
+                data = handle.read(size)
+                base_handle.seek(base_ones.base + base_ones.entries[index][0])
+                if base_ones.entries[index][1] != size or base_handle.read(size) != data:
+                    (out / f'{index}_{archive.names[index]}').write_bytes(data)
+                    count += 1
+        print(f'{count} entries of {first} to {last} taken as the modified disc has them' + (f' (names {words[2]})' if prefixes else ''))
+    for item in args.models:
+        first, last = (int(x) for x in item.split(':'))
+        base = Archive(args.safe_packs, 'DATA/ZS2US_2.AFS')
+        zs2 = args.folder / 'DATA/ZS2US_2.AFS'
+        zs2.mkdir(parents=True, exist_ok=True)
+        count = 0
+        with open(args.safe_packs, 'rb') as base_handle:
+            for index in range(first, last + 1):
+                if index == 2170:
+                    continue
+                offset, size = second.entries[index]
+                handle.seek(second.base + offset)
+                data = handle.read(size)
+                base_handle.seek(base.base + base.entries[index][0])
+                if base.entries[index][1] != size or base_handle.read(size) != data:
+                    (zs2 / f'{index}_{second.names[index]}').write_bytes(data)
+                    count += 1
+        print(f'{count} story models of entries {first} to {last} taken as the modified disc has them')
     for item in args.entries:
         first, last = (int(x) for x in item.split(':'))
         for index in range(first, last + 1):
