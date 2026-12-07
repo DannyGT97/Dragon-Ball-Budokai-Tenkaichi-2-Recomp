@@ -58,8 +58,9 @@ def renumber(data, mapping, values=None):
 
 
 def safe_copies(args, mapping, archive, handle, second):
-    """{script value: new value} after copying each file the scripts use of a renumbered fighter (k 0 to 5 and 8) into the smallest unused placeholder pack that is large enough."""
-    needed = set()
+    """{script value: new value} after copying each file the scripts use that a mod cannot leave at its entry (the files of a renumbered fighter: packs 0 to 5 and animation scripts 8; costume
+    packs past the base disc's count; the story models E_*.pak of the modified disc that differ from the base disc's) whole into the smallest unused placeholder pack of the base disc large enough."""
+    wanted = set()
     for index in range(args.first, args.last + 1):
         offset, size = archive.entries[index]
         handle.seek(archive.base + offset)
@@ -68,14 +69,31 @@ def safe_copies(args, mapping, archive, handle, second):
         if not found:
             continue
         for at in range(found[0], found[0] + found[1] - 3, 4):
-            x = struct.unpack_from('<i', data, at)[0] - FIGHTER_FILES
+            entry = struct.unpack_from('<i', data, at)[0] - 13234
+            x = entry - 30985
             if 0 <= x < 9 * 140 and (x % 9 < 6 or x % 9 == 8):
-                needed.add(x)
+                wanted.add(entry)
+            elif 2111 <= entry < 3000 and entry != 2170:
+                wanted.add(entry)
     base, base_handle = Archive(args.safe_packs, 'DATA/ZS2US_2.AFS'), open(args.safe_packs, 'rb')
     base_handle.seek(base.base + base.entries[2170][0])
     records = base_handle.read(base.entries[2170][1])
-    # Renumbered fighters' files, and the costume packs past a fighter's count on the base disc (the mod's added costumes are hybrids that a scene must not load).
-    needed = {x for x in needed if x // 9 in mapping or (x // 9 < 130 and x % 9 < 6 and x % 9 >= records[16 * (x // 9) + 9])}
+
+    def differs(entry):
+        if base.entries[entry][1] != second.entries[entry][1]:
+            return True
+        base_handle.seek(base.base + base.entries[entry][0])
+        handle.seek(second.base + second.entries[entry][0])
+        return base_handle.read(base.entries[entry][1]) != handle.read(second.entries[entry][1])
+
+    needed = set()
+    for entry in wanted:
+        x = entry - 30985
+        if 2111 <= entry < 3000:
+            if differs(entry):
+                needed.add(entry)
+        elif x // 9 in mapping or (x // 9 < 130 and x % 9 < 6 and x % 9 >= records[16 * (x // 9) + 9]):
+            needed.add(entry)
     counts = {}
     if args.costumes and args.costumes.exists():
         for line in args.costumes.read_text(encoding='ascii').splitlines():
@@ -91,19 +109,24 @@ def safe_copies(args, mapping, archive, handle, second):
     zs2 = args.folder / 'DATA/ZS2US_2.AFS'
     zs2.mkdir(parents=True, exist_ok=True)
     values = {}
-    for x in sorted(needed, key=lambda n: -second.entries[30985 + n][1]):
-        source = 30985 + x
+    for source in sorted(needed, key=lambda n: -second.entries[n][1]):
         offset, size = second.entries[source]
         # The buffer of an entry seems to be its size rounded up to a power of two (a 582 KB entry holds 951 KB; a 30 KB one overflows with 900 KB: see the plan).
         fit = next((item for item in free if 1 << (item[0] - 1).bit_length() >= size), None)
         if fit is None:
-            raise SystemExit(f'no unused placeholder entry is as large as {second.names[source]} ({size} bytes)')
+            if source >= 2111 and source < 3000:  # A big story file (a map): kept at its own entry, as the modified disc has it.
+                handle.seek(second.base + offset)
+                (zs2 / f'{source}_{second.names[source]}').write_bytes(handle.read(size))
+                over = size > 1 << (base.entries[source][1] - 1).bit_length()
+                print(f'entry {source} ({size} bytes) kept at its entry' + (' (LARGER than its base buffer)' if over else ''))
+                continue
+            raise SystemExit(f'no unused placeholder entry is large enough for {second.names[source]} ({size} bytes)')
         free.remove(fit)
         target = fit[1]
         handle.seek(second.base + offset)
         (zs2 / f'{target}_{second.names[target]}').write_bytes(handle.read(size))
         values[13234 + source] = 13234 + target
-        print(f'fighter {x // 9} file {x % 9}: {second.names[source]} ({size}) -> entry {target} (base size {fit[0]})')
+        print(f'entry {source} {second.names[source]!r} ({size}) -> entry {target} (base size {fit[0]})'.encode('ascii', 'replace').decode())
     return values
 
 

@@ -168,3 +168,14 @@ a costume past the base disc's count is copied whole into an unused placeholder 
 and the scripts' values point there (113 files, 96 MB for the 760 scripts). Result on the retail disc with the rebuilt mod: **Trunks part 0 clears (rule 1, reward 556) and part 1 clears (rule 1, rewards 557-464), both as the DX
 disc does**; part 2 stops as on the DX disc (`Unsupported unaligned word read at 0x0109D261`: a limit of the port, to find). The DX's face packs (`--entries 2148:2438`) were not needed for these parts to run, but the
 scripts name them by the DX's layout, so they stay. The whole story is being swept against the DX disc's results.
+
+### The whole story swept with the adventure in the mod (2026-12-07, headless, retail disc, `tools/mods/build_dx_mod.py` into a folder of `work/`)
+
+All 200 parts with a start (`story_sweep.py --episodes 0-24 --jobs 6`), then the failing ones again on the DX disc itself and with the mod after the story models were relocated (`add_adventure.py` now also copies the DX's
+story models `E_*.pak`, `Tora` and the like, entries 2111 to 2999 that differ and that a script names, into safe placeholders, keeping the two big maps at their entry). Result: **169 parts run to their end (77 cleared, 92 lost with
+the CPU on both sides, as the sweep scores them), 12 stop on the DX disc itself in the same way (ten `Unsupported unaligned word read at 0x0109D261`, one frame budget, one VIF1 DMA data outside RAM): limits of the port, not
+of the mod; 19 fail only with the mod**: episode 3 parts 0 and 1, episode 4 part 19, episode 6 part 4, episode 9 part 2, episode 11 part 4, episode 16 parts 1 and 5 to 10, episode 18 parts 0 to 4, episode 19 part 2
+(mostly `Unsupported or out-of-bounds guest memory access` in the relocation of a pack's parts, `FUN_00286568`, at the start of the part). They come in episodes, so a character or model each episode's scripts use is missing or
+too large for its buffer; episode 3's scripts name `Tora` (entry 2179, 256 bytes on the base disc, 747,536 on the DX), relocated and still failing, so the loader may take its size from somewhere else for those files.
+The 19 are listed in `work/adv/only_mod_fail.txt` (local). Not copied into the user's `data/mods/DX-Mod` yet: it would crash in those parts, where the original game does not.
+Also found: the DX executable differs from the retail one in 9 bytes (five data bytes at 0x36F990 to 0x36F99A and four after the program segments), which a mod cannot carry; their meaning is unknown.
